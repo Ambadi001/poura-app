@@ -308,7 +308,6 @@ export function App() {
 
             {tab === 'dash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
                 <h2 className="poura-h">Admin Login</h2>
-                <p>Municipality dashboard admin-kku mathram. Admin email enter cheyyuka.</p>
                 <input className="poura-field" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') adminLogin(); }} placeholder="Admin email" autoComplete="off" />
                 {adminErr && <p role="alert" style={{ color: '#fca5a5', marginTop: 8 }}>{adminErr}</p>}
                 <button type="button" className="poura-btn primary wide" onClick={adminLogin}><Icon name="dash" size={18} />Sign in</button>

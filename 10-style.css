@@ -1,0 +1,162 @@
+html, body, #root { margin: 0; min-height: 100%; }
+body { background: #f5f7fb; }
+.poura, .poura * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+.poura { background: #f5f7fb; color: #0f172a; min-height: 100vh; font-size: 15px; line-height: 1.5; }
+.poura h1, .poura h2, .poura p { margin: 0; }
+.poura button { font: inherit; cursor: pointer; }
+.poura-top { background: #0b1b2e; color: #fff; }
+.poura-top-in { max-width: 1120px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.poura-brand { display: flex; align-items: center; gap: 10px; cursor: pointer; margin-right: auto; }
+.poura-brand b { display: block; font-size: 20px; letter-spacing: 2px; line-height: 1.1; }
+.poura-brand small { display: block; font-size: 11px; color: #8fb4c9; }
+.poura-logo { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #14b8a6, #38bdf8); display: grid; place-items: center; color: #04202b; }
+.poura-pts { display: flex; align-items: center; gap: 5px; background: rgba(250, 204, 21, .14); color: #facc15; padding: 7px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+.poura-pts small { font-weight: 600; opacity: .8; }
+.poura-nav { display: flex; gap: 4px; order: 3; width: 100%; background: rgba(255, 255, 255, .06); border-radius: 14px; padding: 4px; }
+.poura-nav button { flex: 1; min-height: 44px; border: 0; background: none; color: #a9c1d1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; padding: 4px; }
+.poura-nav button.active { background: #fff; color: #0b1b2e; }
+.poura-hero { background: radial-gradient(900px 400px at 85% -10%, rgba(56, 189, 248, .35), transparent 60%), radial-gradient(700px 400px at 0% 100%, rgba(20, 184, 166, .35), transparent 60%), #0b1b2e; color: #fff; padding: 36px 16px 44px; }
+.poura-hero-in { max-width: 1120px; margin: 0 auto; }
+.poura-live { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: #5eead4; background: rgba(94, 234, 212, .1); border: 1px solid rgba(94, 234, 212, .3); padding: 6px 12px; border-radius: 999px; }
+.poura-live i { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, .25); }
+.poura-hero h1 { font-size: 42px; line-height: 1.05; font-weight: 800; letter-spacing: -1px; margin: 18px 0 14px; background: linear-gradient(90deg, #fff, #7dd3fc 70%, #5eead4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.poura-lead { color: #b6cad8; font-size: 16px; max-width: 560px; }
+.poura-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.poura-hstats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 30px; max-width: 640px; }
+.poura-hstats div { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; padding: 14px 16px; }
+.poura-hstats b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; }
+.poura-hstats span { font-size: 12px; color: #9fb8c8; }
+.poura-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 20px; border-radius: 14px; border: 0; font-weight: 800; font-size: 15px; }
+.poura-btn.primary { background: linear-gradient(135deg, #14b8a6, #0ea5e9); color: #fff; box-shadow: 0 8px 20px rgba(14, 165, 233, .28); }
+.poura-btn.ghost { background: rgba(255, 255, 255, .08); color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
+.poura-btn.warn { background: #facc15; color: #1c1500; }
+.poura-btn.wide { width: 100%; margin-top: 16px; }
+.poura-main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 8px; }
+.poura-sec { margin-bottom: 26px; }
+.poura-h { font-size: 19px; font-weight: 800; letter-spacing: -.3px; margin-bottom: 12px; }
+.poura-sub { color: #64748b; font-size: 14px; margin: -6px 0 14px; }
+.poura-how { display: grid; gap: 12px; }
+.poura-how-c { background: #fff; border-radius: 18px; padding: 18px; border: 1px solid #e5eaf2; }
+.poura-how-c span { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #e6fbf7; color: #0f766e; font-weight: 800; font-size: 14px; }
+.poura-how-c b { display: block; font-size: 16px; margin: 10px 0 4px; }
+.poura-how-c p { color: #64748b; font-size: 14px; }
+.poura-types { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.poura-type-c { background: #fff; border: 1px solid #e5eaf2; border-radius: 18px; padding: 18px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: #0f172a; min-height: 44px; }
+.poura-type-c:hover { border-color: #14b8a6; box-shadow: 0 8px 22px rgba(15, 118, 110, .12); }
+.poura-type-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, #e6fbf7, #e0f2fe); color: #0f766e; }
+.poura-type-c b { font-size: 14px; }
+.poura-cols { display: grid; gap: 16px; margin-bottom: 16px; align-items: start; }
+.poura-panel { background: #fff; border: 1px solid #e5eaf2; border-radius: 20px; padding: 18px; margin-bottom: 16px; box-shadow: 0 6px 24px rgba(15, 23, 42, .04); }
+.poura-cols .poura-panel { margin-bottom: 0; }
+.poura-cols-r > div > .poura-panel + .poura-panel, .poura-cols-r > div > .poura-panel:first-child:not(:only-child) { margin-bottom: 16px; }
+.poura-item { display: flex; gap: 12px; padding: 14px 0; border-top: 1px solid #eef2f7; }
+.poura-item:first-of-type { border-top: 0; padding-top: 4px; }
+.poura-item-ic { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; }
+.is-pending .poura-item-ic { background: #fef3c7; color: #b45309; }
+.is-fixed .poura-item-ic { background: #d1fae5; color: #047857; }
+.poura-item-body { min-width: 0; flex: 1; }
+.poura-item-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.poura-item-top b { font-size: 15px; }
+.poura-token { font-size: 12px; font-weight: 800; color: #0f766e; background: #e6fbf7; padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
+.poura-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: #64748b; font-size: 12.5px; margin-top: 3px; }
+.poura-dot { width: 3px; height: 3px; border-radius: 50%; background: #94a3b8; margin: 0 2px; }
+.poura-item-desc { color: #334155; font-size: 14px; margin-top: 4px; }
+.poura-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; margin-top: 8px; }
+.poura-tag.wait { background: #fef3c7; color: #92400e; }
+.poura-tag.done { background: #d1fae5; color: #065f46; }
+.poura-steps { display: flex; gap: 6px; margin-top: 12px; }
+.poura-step { flex: 1; font-size: 11px; font-weight: 700; color: #94a3b8; }
+.poura-step i { display: block; height: 6px; border-radius: 6px; background: #e2e8f0; margin-bottom: 5px; }
+.poura-step.on { color: #0f766e; }
+.poura-step.on i { background: linear-gradient(90deg, #14b8a6, #0ea5e9); }
+.poura-points { background: linear-gradient(145deg, #0b1b2e, #0f4c5c); color: #fff; border: 0; }
+.poura-points p { color: #b6cad8; font-size: 14px; }
+.poura-points small { color: #8fb4c9; }
+.poura-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #facc15; background: rgba(250, 204, 21, .14); padding: 5px 10px; border-radius: 999px; }
+.poura-badge.dark { color: #5eead4; background: rgba(94, 234, 212, .12); }
+.poura-big { font-size: 56px; font-weight: 800; letter-spacing: -2px; line-height: 1.1; margin: 8px 0; }
+.poura-bar { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .15); margin: 14px 0 6px; overflow: hidden; }
+.poura-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #14b8a6, #facc15); }
+.poura-bar.big { height: 10px; margin: 18px 0 0; }
+.poura-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; margin: 18px 0 8px; }
+.poura-label span { width: 22px; height: 22px; border-radius: 50%; background: #0f766e; color: #fff; display: grid; place-items: center; font-size: 12px; }
+.poura-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.poura-opt { border: 2px solid #e2e8f0; background: #f8fafc; border-radius: 16px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #475569; min-height: 44px; }
+.poura-opt b { font-size: 13px; color: #0f172a; }
+.poura-opt.active { border-color: #0f766e; background: #e6fbf7; color: #0f766e; box-shadow: 0 0 0 4px rgba(20, 184, 166, .15); }
+.poura-field { width: 100%; padding: 13px 14px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 15px; background: #fff; color: #0f172a; outline: none; display: block; }
+.poura-field:focus { border-color: #0ea5e9; box-shadow: 0 0 0 4px rgba(14, 165, 233, .15); }
+.poura-upload { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 2px dashed #b6c4d6; background: #f8fafc; border-radius: 16px; padding: 20px; text-align: center; color: #0f766e; cursor: pointer; font-size: 14px; }
+.poura-upload input { display: none; }
+.poura-upload img { display: none; width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; margin-top: 8px; }
+.poura-upload img.show { display: block; }
+.poura-toast { background: #0b1b2e; color: #fff; border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-size: 14px; font-weight: 700; border-left: 4px solid #14b8a6; }
+.poura-note { text-align: center; color: #64748b; font-size: 12.5px; margin-top: 10px; }
+.poura-err { color: #dc2626; font-size: 14px; font-weight: 600; }
+.poura-result { margin-top: 14px; }
+.poura-success { text-align: center; }
+.poura-success p { color: #64748b; font-size: 14px; }
+.poura-okic { width: 58px; height: 58px; border-radius: 50%; background: #d1fae5; color: #047857; display: inline-grid; place-items: center; margin-bottom: 10px; }
+.poura-bigtoken { font-size: 34px; font-weight: 800; color: #0f766e; letter-spacing: 1px; margin: 6px 0; }
+.poura-dash { background: radial-gradient(600px 300px at 100% 0, rgba(56, 189, 248, .3), transparent 60%), #0b1b2e; color: #fff; border-radius: 22px; padding: 22px 18px; margin-bottom: 16px; }
+.poura-dash h2 { font-size: 26px; font-weight: 800; margin: 10px 0 2px; letter-spacing: -.5px; }
+.poura-dash p { color: #9fb8c8; font-size: 14px; }
+.poura-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.poura-kpis div { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); border-radius: 14px; padding: 12px 14px; }
+.poura-kpis span { font-size: 12px; color: #9fb8c8; display: block; }
+.poura-kpis b { font-size: 30px; font-weight: 800; line-height: 1.2; }
+.poura-kpis .warn b { color: #facc15; }
+.poura-kpis .ok b { color: #34d399; }
+.poura-leader { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #eef2f7; font-size: 14px; }
+.poura-leader:first-of-type { border-top: 0; }
+.poura-leader span:nth-child(2) { flex: 1; }
+.poura-rank { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: #e2e8f0; }
+.poura-rank.r1 { background: #fde68a; color: #78350f; }
+.poura-rank.r2 { background: #e2e8f0; color: #334155; }
+.poura-rank.r3 { background: #fed7aa; color: #7c2d12; }
+.poura-foot { text-align: center; color: #94a3b8; font-size: 12px; padding: 20px 16px 28px; }
+@media (min-width: 768px) {
+    .poura-top-in { flex-wrap: nowrap; padding: 14px 24px; }
+    .poura-nav { order: 0; width: auto; }
+    .poura-nav button { flex-direction: row; gap: 7px; font-size: 13px; padding: 8px 16px; }
+    .poura-hero { padding: 72px 24px 80px; }
+    .poura-hero h1 { font-size: 72px; letter-spacing: -2.5px; }
+    .poura-lead { font-size: 18px; }
+    .poura-hstats { grid-template-columns: repeat(4, 1fr); }
+    .poura-main { padding: 32px 24px 8px; }
+    .poura-how { grid-template-columns: repeat(3, 1fr); }
+    .poura-types { grid-template-columns: repeat(4, 1fr); }
+    .poura-cols { grid-template-columns: 1.4fr 1fr; }
+    .poura-kpis { grid-template-columns: repeat(4, 1fr); }
+    .poura-dash { padding: 30px; }
+}
+.poura-hero { padding-left: 0; padding-right: 0; }
+.poura-hero-in { padding: 0 16px; }
+@media (min-width: 768px) { .poura-hero { padding-left: 0; padding-right: 0; } .poura-hero-in { padding: 0 24px; } }
+
+.poura-pts { cursor: pointer; }
+.poura-nav button { font-size: 10.5px; }
+.poura-rhero { border-radius: 22px; padding: 22px; margin-bottom: 22px; }
+.poura-rhero p { color: #b6cad8; font-size: 14px; max-width: 520px; }
+.poura-rw { display: grid; gap: 12px; margin-bottom: 14px; }
+.poura-rw-c { background: #fff; border: 1px solid #e5eaf2; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; box-shadow: 0 6px 24px rgba(15, 23, 42, .04); }
+.poura-rw-c.open { border-color: #14b8a6; }
+.poura-rw-c b { font-size: 17px; margin-top: 6px; }
+.poura-rw-c small { color: #64748b; font-size: 13px; }
+.poura-cost { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: #b45309; background: #fef3c7; padding: 4px 10px; border-radius: 999px; font-size: 13px; margin: 6px 0 8px; }
+.poura-rw-c .poura-btn { width: 100%; min-height: 46px; }
+.poura-btn:disabled { background: #e2e8f0; color: #64748b; box-shadow: none; cursor: not-allowed; }
+.poura-tree { display: flex; gap: 16px; align-items: flex-start; margin: 22px 0 16px; background: linear-gradient(135deg, #ecfdf5, #e0f2fe); border: 1px solid #bbf7d0; border-radius: 22px; padding: 20px; }
+.poura-treeic { flex: none; width: 58px; height: 58px; border-radius: 18px; background: #16a34a; color: #fff; display: grid; place-items: center; }
+.poura-tree p { color: #475569; font-size: 14px; }
+.poura-tree small { color: #166534; font-weight: 700; }
+.poura-bar.light { background: rgba(22, 101, 52, .15); margin: 12px 0 6px; }
+.poura-bar.light i { background: linear-gradient(90deg, #16a34a, #4ade80); }
+.poura-points .poura-btn.ghost { margin-top: 14px; }
+@media (min-width: 768px) { .poura-rw { grid-template-columns: repeat(3, 1fr); } .poura-nav button { font-size: 12px; } }
+
+.poura-logo { width: 42px; height: 42px; border-radius: 11px; background: #fff; padding: 3px; overflow: hidden; }
+.poura-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.poura-herologo { display: block; width: fit-content; max-width: 100%; background: #fff; border-radius: 18px; padding: 12px 18px; margin-bottom: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.poura-herologo img { display: block; height: 64px; width: auto; max-width: 100%; }
+@media (min-width: 768px) { .poura-herologo img { height: 88px; } }

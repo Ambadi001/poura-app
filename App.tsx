@@ -76,7 +76,22 @@ const STEPS: [string, string, string][] = [
     ['03', 'Municipality fix cheyyum', 'Dashboard il complaint kaanum. Status live aayi track cheyyam, report cheythal POURA Coins kittum.'],
 ];
 
+const ADMIN_EMAIL = 'ambadis7797@gmail.com';
+
 export function App() {
+    const [admin, setAdmin] = useState<boolean>(() => { try { return sessionStorage.getItem('poura-admin') === ADMIN_EMAIL; } catch { return false; } });
+    const [adminEmail, setAdminEmail] = useState('');
+    const [adminErr, setAdminErr] = useState('');
+    function adminLogin() {
+        if (adminEmail.trim().toLowerCase() === ADMIN_EMAIL) {
+            try { sessionStorage.setItem('poura-admin', ADMIN_EMAIL); } catch { /* ignore */ }
+            setAdmin(true); setAdminErr(''); setAdminEmail('');
+        } else { setAdminErr('Ee email ku admin access illa.'); }
+    }
+    function adminLogout() {
+        try { sessionStorage.removeItem('poura-admin'); } catch { /* ignore */ }
+        setAdmin(false); setTab('home');
+    }
     const [tab, setTab] = useState<Tab>('home');
     const [reports, setReports] = useState<Report[]>(START);
     const [points, setPoints] = useState(120);
@@ -138,7 +153,7 @@ export function App() {
     }
 
     const list = reports.map((r) => <Item key={r.token} r={r} />);
-    const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['dash', 'Dashboard']];
+    const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['dash', admin ? 'Dashboard' : 'Admin']];
 
     return <div className="poura">
         <header className="poura-top">
@@ -291,12 +306,21 @@ export function App() {
                 </section>
             </>}
 
-            {tab === 'dash' && <>
+            {tab === 'dash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
+                <h2 className="poura-h">Admin Login</h2>
+                <p>Municipality dashboard admin-kku mathram. Admin email enter cheyyuka.</p>
+                <input className="poura-field" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') adminLogin(); }} placeholder="Admin email" autoComplete="off" />
+                {adminErr && <p role="alert" style={{ color: '#fca5a5', marginTop: 8 }}>{adminErr}</p>}
+                <button type="button" className="poura-btn primary wide" onClick={adminLogin}><Icon name="dash" size={18} />Sign in</button>
+            </section>}
+
+            {tab === 'dash' && admin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
                         <div>
                             <span className="poura-badge dark"><Icon name="dash" size={14} />Official View - Demo</span>
                             <h2>Municipality Dashboard</h2>
+                            <button type="button" className="poura-btn ghost" onClick={adminLogout}>Sign out</button>
                             <p>Attingal Municipality</p>
                         </div>
                     </div>

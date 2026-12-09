@@ -168,7 +168,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
     }
 }
 
-function Item({ r, detail }: { r: Report; detail?: boolean }) {
+function Item({ r, detail, onFix }: { r: Report; detail?: boolean; onFix?: (r: Report) => void }) {
     const fixed = r.status === 'fixed';
     return <div className={`poura-item ${fixed ? 'is-fixed' : 'is-pending'}`}>
         <div className="poura-item-ic"><Icon name={r.type} /></div>
@@ -181,6 +181,7 @@ function Item({ r, detail }: { r: Report; detail?: boolean }) {
                 <Icon name={fixed ? 'check' : 'clock'} size={12} />
                 {fixed ? (detail ? 'FIXED - Work Kazhinju' : 'FIXED') : (detail ? 'PENDING - Municipality Kandittu Undu' : 'PENDING')}
             </span>
+            {onFix && !fixed && <button type="button" onClick={() => onFix(r)} style={{ marginTop: 8, minHeight: 32, padding: '5px 14px', borderRadius: 999, border: 0, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}>Fix Aakku</button>}
             {detail && <div className="poura-steps">
                 <div className="poura-step on"><i />Reported</div>
                 <div className="poura-step on"><i />Municipality Kandu</div>
@@ -348,23 +349,27 @@ export function App() {
         const v = query.trim().toUpperCase();
         setTracked(reports.find((r) => r.token === v) ?? null);
     }
-    async function markFixed() {
-        const demo = new Set(START.map((d) => d.token));
-        const p = reports.find((r) => r.status === 'pending' && !demo.has(r.token)) || reports.find((r) => r.status === 'pending');
-        if (!p) { setToast('Pending complaint onnum illa.'); return; }
-        setReports((prev) => prev.map((r) => (r.token === p.token ? { ...r, status: 'fixed' as Status } : r)));
-        setPoints(points + 50);
-        setToast(`${p.token} Fixed Aakki! Citizen nu +50 Coins kitti.`);
-        if (tracked && tracked.token === p.token) setTracked({ ...p, status: 'fixed' });
-        if (demo.has(p.token)) return;
+    // Mark one complaint fixed from its own row. The row is the only place this can be
+    // pressed, and it disappears the moment the row is fixed, so a complaint can never be
+    // counted twice.
+    async function fixReport(r: Report) {
+        if (r.status !== 'pending') return;
+        const isDemoRow = START.some((d) => d.token === r.token);
+        setReports((prev) => prev.map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status } : x)));
+        writeCache(readCache().map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status } : x)));
+        if (tracked && tracked.token === r.token) setTracked({ ...tracked, status: 'fixed' });
+        setToast(`${r.token} Fixed aakki.`);
+        if (isDemoRow) return; // demo rows live on this phone only
         try {
-            await fetch('/api/reports', {
+            const res = await fetch('/api/reports', {
                 method: 'PATCH',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ token: p.token, status: 'fixed' }),
+                body: JSON.stringify({ token: r.token, status: 'fixed' }),
             });
-            writeCache(readCache().map((r) => (r.token === p.token ? { ...r, status: 'fixed' as Status } : r)));
-        } catch { /* stays fixed on this phone only */ }
+            if (!res.ok) throw new Error('fail');
+        } catch {
+            setToast(`${r.token} ee phone il mathram fixed aayi. Server ilekku pokunnilla.`);
+        }
     }
     const [svcProvider, setSvcProvider] = useState<Provider | null>(null);
     const [svcNote, setSvcNote] = useState('');
@@ -455,7 +460,7 @@ export function App() {
     }
 
     const list = reports.map((r) => <Item key={r.token} r={r} />);
-    const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} />);
+    const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} onFix={fixReport} />);
     const shownJobs = requests
         .filter((r) => svcFilter === 'all' || (svcFilter === 'open' ? r.status !== 'completed' : r.status === 'completed'))
         .map((r) => <div className="poura-item" key={r.token} style={{ borderLeft: `3px solid ${r.status === 'completed' ? '#10b981' : r.status === 'assigned' ? '#0ea5e9' : '#f59e0b'}` }}>
@@ -772,11 +777,10 @@ export function App() {
                     <section className="poura-panel">
                         <h2 className="poura-h">Complaints</h2>
                         <div className="poura-chips" role="tablist" aria-label="Filter complaints">
-                            {([['all', 'Ellam'], ['pending', 'Pending'], ['fixed', 'Fixed']] as [string, string][]).map(([k, l]) =>
+                            {([['all', 'Total'], ['pending', 'Pending'], ['fixed', 'Fixed']] as [string, string][]).map(([k, l]) =>
                                 <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k as 'all' | 'pending' | 'fixed')}>{l} {k === 'all' ? reports.length : reports.filter((r) => r.status === k).length}</button>)}
                         </div>
                         {dashList.length ? dashList : <p className="poura-sub">Ee filter il complaint illa.</p>}
-                        <button type="button" className="poura-btn warn wide" onClick={markFixed}><Icon name="check" size={18} />First Complaint Fixed Aakku (Demo)</button>
                         {toast && <div className="poura-toast" role="status">{toast}</div>}
                     </section>
                     <section className="poura-panel">

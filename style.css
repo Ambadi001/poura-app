@@ -121,6 +121,7 @@ body { background: var(--bg); }
 .poura-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; margin-top: 8px; }
 .poura-tag.wait { background: #fff7e6; color: #92400e; }
 .poura-tag.done { background: #e7f9f1; color: #065f46; }
+.poura-tag.due { background: #fee2e2; color: #991b1b; }
 .poura-steps { display: flex; gap: 6px; margin-top: 12px; }
 .poura-step { flex: 1; font-size: 10.5px; font-weight: 700; color: #94a3b8; }
 .poura-step i { display: block; height: 5px; border-radius: 5px; background: #e6ebf3; margin-bottom: 5px; }
@@ -176,6 +177,7 @@ body { background: var(--bg); }
 .poura-kpis b { font-size: 27px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .poura-kpis .warn b { color: #fbbf24; }
 .poura-kpis .ok b { color: #34d399; }
+.poura-kpis.six { grid-template-columns: repeat(2, 1fr); }
 .poura-chips { display: flex; gap: 7px; margin: 2px 0 12px; }
 .poura-chips button { flex: 1; min-height: 38px; border-radius: 999px; border: 1.5px solid var(--line); background: #f8fafc; color: var(--muted); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .poura-chips button.on { background: var(--teal); border-color: var(--teal); color: #fff; }
@@ -233,6 +235,7 @@ body { background: var(--bg); }
     .poura-types > :last-child:nth-child(odd) { grid-column: auto; }
     .poura-cols { grid-template-columns: 1.45fr 1fr; }
     .poura-kpis { grid-template-columns: repeat(4, 1fr); }
+    .poura-kpis.six { grid-template-columns: repeat(3, 1fr); }
     .poura-dash { padding: 26px; }
     .poura-rw { grid-template-columns: repeat(3, 1fr); }
     .poura-panel { padding: 20px; }

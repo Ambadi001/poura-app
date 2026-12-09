@@ -1,14 +1,26 @@
-import { put, head } from '@vercel/blob';
+import { put, list, head, del } from '@vercel/blob';
 
-// POURA reports API.
-// One shared JSON document in a private Vercel Blob store is the source of truth
-// for the citizen app and the Municipality Dashboard. Every write is guarded with
-// the document ETag so two submissions at the same time do not overwrite each other.
+// Reports API for the citizen app and the Municipality Dashboard.
+//
+// Storage shape: every change writes a NEW immutable snapshot at poura/d/<seq>.json,
+// and the highest seq is the current state. A read finds the newest snapshot with
+// list() (a live API call, never a cached response) and fetches that snapshot.
+// Because a snapshot never changes, the CDN cache can never hand back an old
+// report list: a report sent from one phone is on the dashboard of any other
+// phone on the next read, not a minute later.
+//
+// Writes cannot overwrite each other: put() refuses to replace an existing
+// path, so two submissions in the same second get different sequence numbers
+// instead of one silently replacing the other.
 
-const DOC = 'poura/reports.json';
-const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak'];
+const PREFIX = 'poura/d/';
+const LEGACY_DOC = 'poura/reports.json'; // pre-snapshot storage, migrated on first read
+const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak', 'Other'];
+const ADMINS = ['ambadis7797@gmail.com'];
 const MAX_PHOTO_CHARS = 1500000;
 const MAX_REPORTS = 400;
+const KEEP_VERSIONS = 6;
+const START_SEQ = 128;
 
 type Status = 'pending' | 'fixed';
 type Rec = {
@@ -23,6 +35,8 @@ type Rec = {
 };
 type Doc = { seq: number; reports: Rec[] };
 
+const snapPath = (seq: number) => PREFIX + seq + '.json';
+
 function istStamp(d: Date = new Date()): string {
     const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Kolkata',
@@ -36,54 +50,97 @@ function istStamp(d: Date = new Date()): string {
     return `${Number(g('day'))} ${g('month')}, ${Number(g('hour'))}:${g('minute')} ${g('dayPeriod').toUpperCase()}`;
 }
 
-async function readDoc(): Promise<{ doc: Doc; etag?: string }> {
-    let meta: any = null;
-    try {
-        meta = await head(DOC);
-    } catch {
-        return { doc: { seq: 128, reports: [] } };
-    }
-    if (!meta || !meta.url) return { doc: { seq: 128, reports: [] } };
-    // Bust the edge cache on every read: a report must show up on the dashboard
-    // seconds after it was sent, not a minute later.
-    const url = meta.url + (meta.url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
-    const r = await fetch(url, {
+async function fetchBlob(url: string): Promise<string> {
+    const u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
+    const r = await fetch(u, {
         headers: { authorization: 'Bearer ' + (process.env.BLOB_READ_WRITE_TOKEN || '') },
         cache: 'no-store',
     });
     if (!r.ok) throw new Error('blob read ' + r.status);
-    const text = await r.text();
-    let doc: Doc = { seq: 128, reports: [] };
+    return r.text();
+}
+
+function parseDoc(text: string): Doc {
     try {
         const j = JSON.parse(text);
-        doc = {
-            seq: typeof j.seq === 'number' ? j.seq : 128,
+        return {
+            seq: typeof j.seq === 'number' ? j.seq : START_SEQ,
             reports: Array.isArray(j.reports) ? j.reports : [],
         };
     } catch {
-        /* unreadable document: start clean */
+        return { seq: START_SEQ, reports: [] };
     }
-    const etag = meta.etag ? String(meta.etag) : undefined;
-    return { doc, etag };
 }
 
-async function writeDoc(doc: Doc, etag?: string): Promise<void> {
-    const opts: any = {
+// The newest snapshot, plus the paths of the older ones so they can be tidied up.
+async function readDoc(): Promise<{ doc: Doc; older: string[] }> {
+    const found: { seq: number; pathname: string; url: string }[] = [];
+    let cursor: string | undefined = undefined;
+    for (let page = 0; page < 5; page++) {
+        const res: any = await list({ prefix: PREFIX, limit: 1000, cursor });
+        for (const b of res.blobs || []) {
+            const m = /^poura\/d\/(\d+)\.json$/.exec(b.pathname || '');
+            if (m) found.push({ seq: Number(m[1]), pathname: b.pathname, url: b.url });
+        }
+        if (!res.hasMore || !res.cursor) break;
+        cursor = res.cursor;
+    }
+    if (!found.length) {
+        const legacy = await readLegacy();
+        if (legacy) {
+            try {
+                await writeSnapshot(legacy);
+            } catch {
+                /* another request migrated it first */
+            }
+            return { doc: legacy, older: [] };
+        }
+        return { doc: { seq: START_SEQ, reports: [] }, older: [] };
+    }
+    found.sort((a, b) => b.seq - a.seq);
+    const newest = found[0];
+    const doc = parseDoc(await fetchBlob(newest.url));
+    if (!doc.seq) doc.seq = newest.seq;
+    return { doc, older: found.slice(KEEP_VERSIONS).map((b) => b.pathname) };
+}
+
+// The single-document store this API used before snapshots. Read once, then migrated.
+async function readLegacy(): Promise<Doc | null> {
+    try {
+        const meta: any = await head(LEGACY_DOC);
+        if (!meta || !meta.url) return null;
+        return parseDoc(await fetchBlob(meta.url));
+    } catch {
+        return null;
+    }
+}
+
+async function writeSnapshot(doc: Doc): Promise<void> {
+    await put(snapPath(doc.seq), JSON.stringify(doc), {
         access: 'private',
         addRandomSuffix: false,
-        allowOverwrite: true,
+        allowOverwrite: false, // a taken sequence number is a conflict, not an overwrite
         contentType: 'application/json',
-        cacheControlMaxAge: 60,
-    };
-    if (etag) opts.ifMatch = etag;
-    await put(DOC, JSON.stringify(doc), opts);
+        // A snapshot never changes, so it can be cached for as long as anyone likes.
+        cacheControlMaxAge: 31536000,
+    });
+}
+
+async function tidy(older: string[]): Promise<void> {
+    if (!older.length) return;
+    try {
+        await del(older);
+    } catch {
+        /* housekeeping only */
+    }
 }
 
 export default async function handler(req: any, res: any) {
     res.setHeader('cache-control', 'no-store, max-age=0');
     try {
         if (req.method === 'GET') {
-            const { doc } = await readDoc();
+            const { doc, older } = await readDoc();
+            await tidy(older);
             return res.status(200).json({ ok: true, reports: doc.reports, seq: doc.seq });
         }
 
@@ -98,8 +155,8 @@ export default async function handler(req: any, res: any) {
             if (photo.length > MAX_PHOTO_CHARS) return res.status(413).json({ ok: false, error: 'photo_too_big' });
 
             let last: any = null;
-            for (let attempt = 0; attempt < 4; attempt++) {
-                const { doc, etag } = await readDoc();
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const { doc, older } = await readDoc();
                 const seq = doc.seq + 1;
                 const rec: Rec = {
                     token: 'ATR-' + seq,
@@ -112,11 +169,12 @@ export default async function handler(req: any, res: any) {
                 };
                 if (photo) rec.photo = photo;
                 try {
-                    await writeDoc({ seq, reports: [rec].concat(doc.reports).slice(0, MAX_REPORTS) }, etag);
+                    await writeSnapshot({ seq, reports: [rec].concat(doc.reports).slice(0, MAX_REPORTS) });
+                    await tidy(older);
                     return res.status(200).json({ ok: true, report: rec });
                 } catch (e) {
-                    last = e;
-                    await new Promise((r) => setTimeout(r, 120 + attempt * 250));
+                    last = e; // someone else took this number: read again and retry
+                    await new Promise((r) => setTimeout(r, 80 + attempt * 180));
                 }
             }
             throw last;
@@ -129,24 +187,48 @@ export default async function handler(req: any, res: any) {
             if (!token) return res.status(400).json({ ok: false, error: 'token' });
 
             let last: any = null;
-            for (let attempt = 0; attempt < 4; attempt++) {
-                const { doc, etag } = await readDoc();
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const { doc, older } = await readDoc();
                 const i = doc.reports.findIndex((r) => r.token === token);
                 if (i < 0) return res.status(404).json({ ok: false, error: 'not_found' });
                 const reports = doc.reports.slice();
                 reports[i] = { ...reports[i], status };
                 try {
-                    await writeDoc({ seq: doc.seq, reports }, etag);
+                    await writeSnapshot({ seq: doc.seq + 1, reports });
+                    await tidy(older);
                     return res.status(200).json({ ok: true, report: reports[i] });
                 } catch (e) {
                     last = e;
-                    await new Promise((r) => setTimeout(r, 150 + attempt * 250));
+                    await new Promise((r) => setTimeout(r, 100 + attempt * 180));
                 }
             }
             throw last;
         }
 
-        res.setHeader('allow', 'GET, POST, PATCH');
+        // Staff only: drop a report that is spam or a test row.
+        if (req.method === 'DELETE') {
+            const b = req.body || {};
+            const token = String(b.token || '');
+            const who = String(b.admin || '').trim().toLowerCase();
+            if (!token) return res.status(400).json({ ok: false, error: 'token' });
+            if (ADMINS.indexOf(who) < 0) return res.status(403).json({ ok: false, error: 'not_admin' });
+
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const { doc, older } = await readDoc();
+                const reports = doc.reports.filter((r) => r.token !== token);
+                if (reports.length === doc.reports.length) return res.status(404).json({ ok: false, error: 'not_found' });
+                try {
+                    await writeSnapshot({ seq: doc.seq + 1, reports });
+                    await tidy(older);
+                    return res.status(200).json({ ok: true, removed: token });
+                } catch (e) {
+                    if (attempt === 4) throw e;
+                    await new Promise((r) => setTimeout(r, 100 + attempt * 180));
+                }
+            }
+        }
+
+        res.setHeader('allow', 'GET, POST, PATCH, DELETE');
         return res.status(405).json({ ok: false, error: 'method' });
     } catch (e: any) {
         return res.status(500).json({

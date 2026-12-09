@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import logoFull from './6-logo.png';
 import logoIcon from './5-logo-icon.png';
 
 type Status = 'pending' | 'fixed';
-type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string };
+type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string; photo?: string };
 type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'dash';
 type Reward = { cost: number; title: string; where: string; icon: string };
 const REWARDS: Reward[] = [
@@ -39,6 +39,35 @@ const START: Report[] = [
 ];
 const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak'];
 const LOCS = ['Kacheri Jn, Attingal', 'Attingal Bus Stand', 'Govt Polytechnic College, Attingal', 'Moonnumukku', 'Alamcode', 'Chirayinkeezhu Road'];
+
+// One shared store for the citizen app and the Municipality Dashboard.
+// Reports submitted on the Report tab are saved here, so the Dashboard reads them back
+// (and they survive a page reload). Demo complaints stay in the list too.
+const STORE = 'poura-state-v1';
+type Saved = { reports?: Report[]; points?: number; myReports?: number; counter?: number };
+const num = (t: string) => Number(t.replace(/\D/g, '')) || 0;
+function loadSaved(): Saved {
+    try {
+        const raw = localStorage.getItem(STORE);
+        if (!raw) return {};
+        const p = JSON.parse(raw);
+        return p && typeof p === 'object' ? (p as Saved) : {};
+    } catch { return {}; }
+}
+function savedReports(s: Saved): Report[] {
+    const mine = Array.isArray(s.reports) ? s.reports.filter((r) => r && typeof r.token === 'string') : [];
+    const have = new Set(mine.map((r) => r.token));
+    return [...mine, ...START.filter((r) => !have.has(r.token))].sort((a, b) => num(b.token) - num(a.token));
+}
+function nextCounter(s: Saved): number {
+    return Math.max(129, savedReports(s).reduce((m, r) => Math.max(m, num(r.token)), 0) + 1);
+}
+function clock(): string {
+    const d = new Date();
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+    const h = d.getHours();
+    return `${d.getDate()} ${mon}, ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
 
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
     const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -78,6 +107,7 @@ function Item({ r, detail }: { r: Report; detail?: boolean }) {
             <div className="poura-item-top"><b>{r.type}</b><span className="poura-token">{r.token}</span></div>
             <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.time}</div>
             <div className="poura-item-desc">{r.desc}</div>
+            {r.photo && <img src={r.photo} alt={`Photo - ${r.type}`} style={{ display: 'block', width: '100%', maxWidth: 240, marginTop: 7, borderRadius: 10, border: '1px solid #e5eaf2' }} />}
             <span className={`poura-tag ${fixed ? 'done' : 'wait'}`}>
                 <Icon name={fixed ? 'check' : 'clock'} size={12} />
                 {fixed ? (detail ? 'FIXED - Work Kazhinju' : 'FIXED') : (detail ? 'PENDING - Municipality Kandittu Undu' : 'PENDING')}
@@ -114,11 +144,21 @@ export function App() {
         setAdmin(false); setTab('home');
     }
     const [tab, setTab] = useState<Tab>('home');
-    const [reports, setReports] = useState<Report[]>(START);
-    const [points, setPoints] = useState(120);
-    const [myReports, setMyReports] = useState(7);
+    const [boot] = useState<Saved>(() => loadSaved());
+    const [reports, setReports] = useState<Report[]>(() => savedReports(boot));
+    const [points, setPoints] = useState<number>(() => (typeof boot.points === 'number' ? boot.points : 120));
+    const [myReports, setMyReports] = useState<number>(() => (typeof boot.myReports === 'number' ? boot.myReports : 7));
     const [code, setCode] = useState('');
-    const [counter, setCounter] = useState(129);
+    const [counter, setCounter] = useState<number>(() => nextCounter(boot));
+
+    useEffect(() => {
+        const payload = (rs: Report[]) => JSON.stringify({ reports: rs, points, myReports, counter });
+        try {
+            localStorage.setItem(STORE, payload(reports));
+        } catch {
+            try { localStorage.setItem(STORE, payload(reports.map((r) => ({ ...r, photo: undefined })))); } catch { /* storage blocked */ }
+        }
+    }, [reports, points, myReports, counter]);
     const [type, setType] = useState(TYPES[0]);
     const [loc, setLoc] = useState(LOCS[0]);
     const [desc, setDesc] = useState('');
@@ -139,13 +179,14 @@ export function App() {
 
     function submit() {
         const t = 'ATR-' + counter;
-        setReports([{ token: t, type, loc, desc: desc || 'Photo il kaanunna problem', status: 'pending', time: 'Ippo thanne' }, ...reports]);
+        setReports([{ token: t, type, loc, desc: desc || 'Photo il kaanunna problem', status: 'pending', time: clock(), photo: photo || undefined }, ...reports]);
         setCounter(counter + 1);
         setPoints(points + 10);
         setMyReports(myReports + 1);
         setToken(t);
         setToast(myReports + 1 >= 10 && (myReports + 1) % 10 === 0 ? `Success! Token: ${t} | +10 Coins | Oru Maram nadum!` : `Success! Token: ${t} | +10 Coins!`);
         setDesc('');
+        setPhoto(null);
     }
     function track() {
         const v = query.trim().toUpperCase();
@@ -169,7 +210,22 @@ export function App() {
         const f = e.target.files?.[0];
         if (!f) return;
         const rd = new FileReader();
-        rd.onload = () => setPhoto(String(rd.result));
+        rd.onload = () => {
+            const src = String(rd.result);
+            const img = new Image();
+            img.onload = () => {
+                const s2 = Math.min(1, 900 / Math.max(img.width, img.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(img.width * s2);
+                c.height = Math.round(img.height * s2);
+                const ctx = c.getContext('2d');
+                if (!ctx) { setPhoto(src); return; }
+                ctx.drawImage(img, 0, 0, c.width, c.height);
+                try { setPhoto(c.toDataURL('image/jpeg', 0.72)); } catch { setPhoto(src); }
+            };
+            img.onerror = () => setPhoto(src);
+            img.src = src;
+        };
         rd.readAsDataURL(f);
     }
 

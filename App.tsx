@@ -256,6 +256,7 @@ export function App() {
     const localRef = useRef<Report[]>([]);
     const [token, setToken] = useState<string | null>(null);
     const [query, setQuery] = useState('');
+    const [filter, setFilter] = useState<'all' | 'pending' | 'fixed'>('all');
     const [tracked, setTracked] = useState<Report | null | undefined>(undefined);
     const [toast, setToast] = useState('');
 
@@ -361,6 +362,7 @@ export function App() {
     }
 
     const list = reports.map((r) => <Item key={r.token} r={r} />);
+    const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} />);
     const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['services', 'Services'], ['dash', admin ? 'Dashboard' : 'Admin']];
 
     return <div className="poura">
@@ -385,7 +387,7 @@ export function App() {
                 </div>
                 <span className="poura-live"><i />LIVE • ATTINGAL</span>
                 <h1>Oru Photo. Oru Click.<br />Oru Maattam.</h1>
-                <p className="poura-lead">Oru Photo, Oru Click - Ninte Naadu Shariyakum. Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Report cheyya, Municipality direct aayi kanum.</p>
+                <p className="poura-lead">Oru Photo, Oru Click - Ente Naadu Shariyakum. Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Report cheyya, Municipality direct aayi kanum.</p>
                 <div className="poura-cta">
                     <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />Ippo Report Cheyya</button>
                     <button type="button" className="poura-btn ghost" onClick={() => go('track')}>Complaint Track Cheyya<Icon name="arrow" size={16} /></button>
@@ -497,7 +499,7 @@ export function App() {
 
             {tab === 'rewards' && <>
                 <section className="poura-points poura-rhero">
-                    <span className="poura-badge"><Icon name="coin" size={14} />Ninte Naadu Coins</span>
+                    <span className="poura-badge"><Icon name="coin" size={14} />Naadu Coins</span>
                     <div className="poura-big">{points}</div>
                     <p>Oro report num 10 Coins. Complaint fix aayal +50 Coins. Coins kodukku Attingal ile kadakalil rewards edukku.</p>
                 </section>
@@ -566,11 +568,11 @@ export function App() {
                             <p>Attingal Municipality</p>
                         </div>
                     </div>
-                    <p className="poura-note" role="status" style={{ marginTop: 4 }}>
+                    <p className="poura-sync" role="status">
                         {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
                         {sync === 'loading' && 'Server ninnu reports load aakunnu...'}
                         {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
-                        {' '}<button type="button" className="poura-btn ghost" style={{ minHeight: 26, padding: '0 10px', fontSize: 12 }} onClick={() => { pull(); }}>Refresh</button>
+                        <button type="button" className="poura-sync-btn" onClick={() => { pull(); }}>Refresh</button>
                     </p>
                     <div className="poura-kpis">
                         <div><span>Total</span><b>{total}</b></div>
@@ -582,8 +584,12 @@ export function App() {
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
-                        <h2 className="poura-h">Urgent - Ippo Cheyyendathu</h2>
-                        {list}
+                        <h2 className="poura-h">Complaints</h2>
+                        <div className="poura-chips" role="tablist" aria-label="Filter complaints">
+                            {([['all', 'Ellam'], ['pending', 'Pending'], ['fixed', 'Fixed']] as [string, string][]).map(([k, l]) =>
+                                <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k as 'all' | 'pending' | 'fixed')}>{l} {k === 'all' ? reports.length : reports.filter((r) => r.status === k).length}</button>)}
+                        </div>
+                        {dashList.length ? dashList : <p className="poura-sub">Ee filter il complaint illa.</p>}
                         <button type="button" className="poura-btn warn wide" onClick={markFixed}><Icon name="check" size={18} />First Complaint Fixed Aakku (Demo)</button>
                         {toast && <div className="poura-toast" role="status">{toast}</div>}
                     </section>

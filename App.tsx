@@ -4,12 +4,24 @@ import logoIcon from './5-logo-icon.png';
 
 type Status = 'pending' | 'fixed';
 type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string };
-type Tab = 'home' | 'report' | 'track' | 'rewards' | 'dash';
+type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'dash';
 type Reward = { cost: number; title: string; where: string; icon: string };
 const REWARDS: Reward[] = [
     { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile local chaya kada', icon: 'cup' },
     { cost: 100, title: 'Oru Porotta + Beef FREE', where: 'Partner hotel, Attingal', icon: 'food' },
     { cost: 200, title: 'Movie Ticket Discount', where: 'Partner theatre', icon: 'ticket' },
+];
+
+type Provider = { name: string; trade: string; area: string; phone: string; hours: string };
+const PROVIDERS: Provider[] = [
+    { name: 'Manu', trade: 'Plumber', area: 'Attingal', phone: '90000 00101', hours: '8 AM - 7 PM' },
+    { name: 'Rajesh', trade: 'Electrician', area: 'Kacheri Jn', phone: '90000 00102', hours: '8 AM - 8 PM' },
+    { name: 'Suresh', trade: 'Carpenter', area: 'Moonnumukku', phone: '90000 00103', hours: '9 AM - 6 PM' },
+    { name: 'Biju', trade: 'Mason', area: 'Alamcode', phone: '90000 00104', hours: '8 AM - 5 PM' },
+    { name: 'Anil', trade: 'Painter', area: 'Chirayinkeezhu Road', phone: '90000 00105', hours: '8 AM - 6 PM' },
+    { name: 'Shaji', trade: 'AC and Fridge Repair', area: 'Attingal Bus Stand', phone: '90000 00106', hours: '9 AM - 7 PM' },
+    { name: 'Vinod', trade: 'Auto Mechanic', area: 'Kacheri Jn', phone: '90000 00107', hours: '8 AM - 7 PM' },
+    { name: 'Lekha', trade: 'Home Nurse', area: 'Attingal', phone: '90000 00108', hours: '24 hours' },
 ];
 
 const START: Report[] = [
@@ -44,6 +56,8 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
         case 'food': return <svg {...p}><path d="M4 13h16a8 8 0 0 1-16 0z" /><path d="M3 13h18M9 5c1 1 1 2 0 3M14 5c1 1 1 2 0 3" /></svg>;
         case 'ticket': return <svg {...p}><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" /><path d="M14 6v12" strokeDasharray="2 2.5" /></svg>;
         case 'tree': return <svg {...p}><path d="M12 21v-6" /><path d="M12 15c-4 0-6-2.5-6-5.5 0-2 1.2-3.5 3-4 .5-2 2-3 3-3s2.5 1 3 3c1.8.5 3 2 3 4 0 3-2 5.5-6 5.5z" /></svg>;
+        case 'services': return <svg {...p}><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.3-.7-.7-2.3z" /></svg>;
+        case 'phone': return <svg {...p}><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" /></svg>;
         case 'bolt': return <svg {...p}><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>;
         default: return null;
     }
@@ -153,7 +167,7 @@ export function App() {
     }
 
     const list = reports.map((r) => <Item key={r.token} r={r} />);
-    const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['dash', admin ? 'Dashboard' : 'Admin']];
+    const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['services', 'Services'], ['dash', admin ? 'Dashboard' : 'Admin']];
 
     return <div className="poura">
         <header className="poura-top">
@@ -304,6 +318,21 @@ export function App() {
                         <small>{myReports % 10} / 10 reports - {10 - (myReports % 10)} koodi aayal adutha maram. Nattathu: {Math.floor(myReports / 10)}</small>
                     </div>
                 </section>
+            </>}
+
+            {tab === 'services' && <>
+                <h2 className="poura-h">Municipality Services</h2>
+                <div className="poura-rw">
+                    {PROVIDERS.map((p) => <div key={p.phone} className="poura-rw-c open">
+                        <span className="poura-type-ic"><Icon name="services" size={26} /></span>
+                        <b>{p.name} - {p.trade}</b>
+                        <small>{p.area}</small>
+                        <small>{p.hours}</small>
+                        <div className="poura-cost"><Icon name="phone" size={14} />{p.phone}</div>
+                        <a className="poura-btn primary" style={{ textDecoration: 'none' }} href={`tel:${p.phone.replace(/\s/g, '')}`}><Icon name="phone" size={16} />Call Cheyya</a>
+                    </div>)}
+                </div>
+                <p className="poura-note">Attingal il ulla local service providers. Contact details demo data aanu.</p>
             </>}
 
             {tab === 'dash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>

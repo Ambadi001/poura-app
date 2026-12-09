@@ -719,7 +719,7 @@ export function App() {
                                 <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.when} - {r.time}</div>
                                 <div className="poura-item-desc">{r.note}</div>
                                 <span className={`poura-tag ${r.status === 'completed' ? 'done' : 'wait'}`}><Icon name={r.status === 'completed' ? 'check' : 'clock'} size={12} />{r.status === 'completed' ? 'COMPLETED' : r.status === 'assigned' ? 'ASSIGNED' : 'NEW'}</span>
-                                {r.status !== 'completed' && <button type="button" className="poura-btn primary" style={{ marginTop: 8, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => moveService(r)}>{r.status === 'new' ? 'Assign Cheyya' : 'Complete Aakku'}</button>}
+                                {r.status !== 'completed' && <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 9, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => moveService(r)}>{r.status === 'new' ? 'Assign Cheyya' : 'Complete Aakku'}</button>}
                             </div>
                         </div>) : <p className="poura-sub">Ithu vare service request illa.</p>}
                     </section>

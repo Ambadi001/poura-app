@@ -23,6 +23,7 @@ const KEEP_VERSIONS = 6;
 const START_SEQ = 128;
 
 type Status = 'pending' | 'fixed';
+type SvcStatus = 'new' | 'assigned' | 'completed';
 type Rec = {
     token: string;
     type: string;
@@ -33,7 +34,18 @@ type Rec = {
     at: string;
     photo?: string;
 };
-type Doc = { seq: number; reports: Rec[] };
+type SvcRec = {
+    token: string;
+    provider: string;
+    trade: string;
+    note: string;
+    loc: string;
+    when: string;
+    status: SvcStatus;
+    time: string;
+    at: string;
+};
+type Doc = { seq: number; reports: Rec[]; requests: SvcRec[] };
 
 const snapPath = (seq: number) => PREFIX + seq + '.json';
 
@@ -66,9 +78,10 @@ function parseDoc(text: string): Doc {
         return {
             seq: typeof j.seq === 'number' ? j.seq : START_SEQ,
             reports: Array.isArray(j.reports) ? j.reports : [],
+            requests: Array.isArray(j.requests) ? j.requests : [],
         };
     } catch {
-        return { seq: START_SEQ, reports: [] };
+        return { seq: START_SEQ, reports: [], requests: [] };
     }
 }
 
@@ -95,7 +108,7 @@ async function readDoc(): Promise<{ doc: Doc; older: string[] }> {
             }
             return { doc: legacy, older: [] };
         }
-        return { doc: { seq: START_SEQ, reports: [] }, older: [] };
+        return { doc: { seq: START_SEQ, reports: [], requests: [] }, older: [] };
     }
     found.sort((a, b) => b.seq - a.seq);
     const newest = found[0];
@@ -141,7 +154,45 @@ export default async function handler(req: any, res: any) {
         if (req.method === 'GET') {
             const { doc, older } = await readDoc();
             await tidy(older);
-            return res.status(200).json({ ok: true, reports: doc.reports, seq: doc.seq });
+            return res.status(200).json({ ok: true, reports: doc.reports, requests: doc.requests, seq: doc.seq });
+        }
+
+        if (req.method === 'POST' && (req.body || {}).kind === 'service') {
+            const b = req.body || {};
+            const provider = String(b.provider || '').slice(0, 80);
+            const trade = String(b.trade || '').slice(0, 60);
+            const note = String(b.note || '').slice(0, 400);
+            const loc = String(b.loc || '').slice(0, 120);
+            const when = String(b.when || 'Ippo thanne').slice(0, 60);
+            if (!provider) return res.status(400).json({ ok: false, error: 'provider' });
+            if (!note) return res.status(400).json({ ok: false, error: 'note' });
+            if (!loc) return res.status(400).json({ ok: false, error: 'loc' });
+
+            let last: any = null;
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const { doc, older } = await readDoc();
+                const seq = doc.seq + 1;
+                const rec: SvcRec = {
+                    token: 'SRV-' + seq,
+                    provider,
+                    trade,
+                    note,
+                    loc,
+                    when,
+                    status: 'new',
+                    time: istStamp(),
+                    at: new Date().toISOString(),
+                };
+                try {
+                    await writeSnapshot({ ...doc, seq, requests: [rec].concat(doc.requests).slice(0, MAX_REPORTS) });
+                    await tidy(older);
+                    return res.status(200).json({ ok: true, request: rec });
+                } catch (e) {
+                    last = e;
+                    await new Promise((r) => setTimeout(r, 80 + attempt * 180));
+                }
+            }
+            throw last;
         }
 
         if (req.method === 'POST') {
@@ -169,12 +220,38 @@ export default async function handler(req: any, res: any) {
                 };
                 if (photo) rec.photo = photo;
                 try {
-                    await writeSnapshot({ seq, reports: [rec].concat(doc.reports).slice(0, MAX_REPORTS) });
+                    await writeSnapshot({ ...doc, seq, reports: [rec].concat(doc.reports).slice(0, MAX_REPORTS) });
                     await tidy(older);
                     return res.status(200).json({ ok: true, report: rec });
                 } catch (e) {
                     last = e; // someone else took this number: read again and retry
                     await new Promise((r) => setTimeout(r, 80 + attempt * 180));
+                }
+            }
+            throw last;
+        }
+
+        if ((req.method === 'PATCH' || req.method === 'PUT') && (req.body || {}).kind === 'service') {
+            const b = req.body || {};
+            const token = String(b.token || '');
+            const st = String(b.status || '');
+            if (!token) return res.status(400).json({ ok: false, error: 'token' });
+            if (['new', 'assigned', 'completed'].indexOf(st) < 0) return res.status(400).json({ ok: false, error: 'status' });
+
+            let last: any = null;
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const { doc, older } = await readDoc();
+                const i = doc.requests.findIndex((r) => r.token === token);
+                if (i < 0) return res.status(404).json({ ok: false, error: 'not_found' });
+                const requests = doc.requests.slice();
+                requests[i] = { ...requests[i], status: st as SvcStatus };
+                try {
+                    await writeSnapshot({ ...doc, seq: doc.seq + 1, requests });
+                    await tidy(older);
+                    return res.status(200).json({ ok: true, request: requests[i] });
+                } catch (e) {
+                    last = e;
+                    await new Promise((r) => setTimeout(r, 100 + attempt * 180));
                 }
             }
             throw last;
@@ -194,7 +271,7 @@ export default async function handler(req: any, res: any) {
                 const reports = doc.reports.slice();
                 reports[i] = { ...reports[i], status };
                 try {
-                    await writeSnapshot({ seq: doc.seq + 1, reports });
+                    await writeSnapshot({ ...doc, seq: doc.seq + 1, reports });
                     await tidy(older);
                     return res.status(200).json({ ok: true, report: reports[i] });
                 } catch (e) {
@@ -218,7 +295,7 @@ export default async function handler(req: any, res: any) {
                 const reports = doc.reports.filter((r) => r.token !== token);
                 if (reports.length === doc.reports.length) return res.status(404).json({ ok: false, error: 'not_found' });
                 try {
-                    await writeSnapshot({ seq: doc.seq + 1, reports });
+                    await writeSnapshot({ ...doc, seq: doc.seq + 1, reports });
                     await tidy(older);
                     return res.status(200).json({ ok: true, removed: token });
                 } catch (e) {

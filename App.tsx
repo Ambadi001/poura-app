@@ -855,7 +855,7 @@ export function App() {
                                     <small style={{ display: 'block', marginTop: 4, color: '#0f766e' }}>
                                         {p.state === 'trial' ? `Trial ${p.daysLeft} days left. Pay now, ${SUB_PERIOD_DAYS} days add aakum.` : p.state === 'due' ? 'Trial kazhinju. Pay cheythal continue aakum.' : `Renewal. Pay cheythal ${SUB_PERIOD_DAYS} days koodi.`}
                                     </small>
-                                    <a href={upiIntent(p.key)} style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700 }}>Open UPI app</a>
+                                    <a href={upiIntent(p.key)} style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700, color: 'var(--teal)', textDecoration: 'underline' }}>Open UPI app</a>
                                     <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 8, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => markPaid(p.key)}>Demo: payment aayi</button>
                                 </div>}
                             </div>

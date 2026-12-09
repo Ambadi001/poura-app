@@ -1,4 +1,4 @@
-import { put, get } from '@vercel/blob';
+import { put, head } from '@vercel/blob';
 
 // POURA reports API.
 // One shared JSON document in a private Vercel Blob store is the source of truth
@@ -37,9 +37,22 @@ function istStamp(d: Date = new Date()): string {
 }
 
 async function readDoc(): Promise<{ doc: Doc; etag?: string }> {
-    const res: any = await get(DOC, { access: 'private' });
-    if (!res) return { doc: { seq: 128, reports: [] } };
-    const text = await new Response(res.stream).text();
+    let meta: any = null;
+    try {
+        meta = await head(DOC);
+    } catch {
+        return { doc: { seq: 128, reports: [] } };
+    }
+    if (!meta || !meta.url) return { doc: { seq: 128, reports: [] } };
+    // Bust the edge cache on every read: a report must show up on the dashboard
+    // seconds after it was sent, not a minute later.
+    const url = meta.url + (meta.url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
+    const r = await fetch(url, {
+        headers: { authorization: 'Bearer ' + (process.env.BLOB_READ_WRITE_TOKEN || '') },
+        cache: 'no-store',
+    });
+    if (!r.ok) throw new Error('blob read ' + r.status);
+    const text = await r.text();
     let doc: Doc = { seq: 128, reports: [] };
     try {
         const j = JSON.parse(text);
@@ -50,7 +63,7 @@ async function readDoc(): Promise<{ doc: Doc; etag?: string }> {
     } catch {
         /* unreadable document: start clean */
     }
-    const etag = res.blob && res.blob.etag ? String(res.blob.etag) : undefined;
+    const etag = meta.etag ? String(meta.etag) : undefined;
     return { doc, etag };
 }
 

@@ -177,6 +177,15 @@ function Item({ r, detail }: { r: Report; detail?: boolean }) {
     </div>;
 }
 
+// The one brand lockup. Header, hero and footer all render this component;
+// only the scale changes, so the app presents a single brand treatment.
+function Brand({ tone = 'light', size = 'sm' }: { tone?: 'light' | 'dark'; size?: 'sm' | 'lg' }) {
+    return <span className={`poura-brandmark ${size === 'lg' ? 'lg' : 'sm'} ${tone === 'dark' ? 'on-dark' : ''}`}>
+        <span className="poura-brandmark-ic"><img src={logoIcon} alt="" /></span>
+        <span className="poura-brandmark-tx"><b>{BRAND_ML}</b><small>{BRAND_EN}</small></span>
+    </span>;
+}
+
 const STEPS: [string, string, string][] = [
     ['01', 'Photo edukku', 'Road il kuzhy, light, waste, vellam leak. Ethu problem aayalum oru photo mathi.'],
     ['02', 'Report cheyya', 'Type select cheyya, location kodukku, submit. 10 second mathi, token number kittum.'],
@@ -369,8 +378,7 @@ export function App() {
         <header className="poura-top">
             <div className="poura-top-in">
                 <div className="poura-brand" onClick={() => go('home')}>
-                    <span className="poura-logo"><img src={logoIcon} alt={BRAND_EN} /></span>
-                    <span><b className="poura-ml">{BRAND_ML}</b><small>Attingal Municipality</small></span>
+                    <Brand tone="dark" />
                 </div>
                 <nav className="poura-nav" role="tablist">
                     {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
@@ -381,10 +389,7 @@ export function App() {
 
         {tab === 'home' && <section className="poura-hero">
             <div className="poura-hero-in">
-                <div className="poura-herologo poura-lockup">
-                    <img src={logoIcon} alt="" />
-                    <span><b>{BRAND_ML}</b><small>{BRAND_EN}</small></span>
-                </div>
+                <div className="poura-hero-brand"><Brand tone="dark" size="lg" /></div>
                 <span className="poura-live"><i />LIVE • ATTINGAL</span>
                 <h1>Oru Photo. Oru Click.<br />Oru Maattam.</h1>
                 <p className="poura-lead">Oru Photo, Oru Click - Ente Naadu Shariyakum. Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Report cheyya, Municipality direct aayi kanum.</p>
@@ -561,13 +566,11 @@ export function App() {
             {tab === 'dash' && admin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
-                        <div>
-                            <span className="poura-badge dark"><Icon name="dash" size={14} />Official View - Demo</span>
-                            <h2>Municipality Dashboard</h2>
-                            <button type="button" className="poura-btn ghost" onClick={adminLogout}>Sign out</button>
-                            <p>Attingal Municipality</p>
-                        </div>
+                        <span className="poura-badge dark"><Icon name="dash" size={14} />Official View - Demo</span>
+                        <button type="button" className="poura-signout" onClick={adminLogout}>Sign out</button>
                     </div>
+                    <h2>Municipality Dashboard</h2>
+                    <p className="poura-dash-sub">Attingal Municipality • complaint queue</p>
                     <p className="poura-sync" role="status">
                         {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
                         {sync === 'loading' && 'Server ninnu reports load aakunnu...'}
@@ -602,6 +605,9 @@ export function App() {
             </>}
         </main>
 
-        <footer className="poura-foot"><b className="poura-ml">{BRAND_ML}</b> • {BRAND_EN} • Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</footer>
+        <footer className="poura-foot">
+            <Brand />
+            <p className="poura-foot-note">Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</p>
+        </footer>
     </div>;
 }

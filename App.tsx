@@ -447,7 +447,7 @@ export function App() {
                     {check === 'off' && <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
                         <b style={{ color: '#b91c1c', fontSize: 13 }}>Ee photo upayogikkaan pattilla.</b>
                         <p style={{ color: '#7f1d1d', fontSize: 13, margin: '4px 0 8px' }}>Road, waste, vellam, street light polulla civic problem photo mathram iedu. Vere photo try cheyya.</p>
-                        <button type="button" className="poura-btn ghost" style={{ minHeight: 32 }} onClick={() => { setPhoto(null); setCheck('idle'); }}>Vere photo iedu</button>
+                        <button type="button" style={{ minHeight: 34, padding: '0 14px', borderRadius: 999, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={() => { setPhoto(null); setCheck('idle'); }}>Vere photo iedu</button>
                     </div>}
                     <div className="poura-label"><span>4</span>Vivaram</div>
                     <textarea className="poura-field" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Cheriya vivaram... Eg: Kacheri Jn il valiya kuzhy, bike pokan pattunnilla" />

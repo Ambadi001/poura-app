@@ -328,26 +328,25 @@ export function App() {
             </>}
 
             {tab === 'services' && <>
-                <section role="region" aria-label="Emergency services" style={{ background: '#fef2f2', border: '2px solid #dc2626', borderRadius: 20, padding: 16, marginBottom: 20 }}>
-                    <h2 className="poura-h" style={{ color: '#b91c1c', marginTop: 0 }}>Emergency Services</h2>
-                    <div className="poura-grid">
-                        {EMERGENCY.map((e) => <div key={e.phone} style={{ background: '#fff', border: '1px solid #fecaca', borderRadius: 14, padding: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                            <b style={{ color: '#991b1b' }}>{e.name}</b>
-                            <small style={{ color: '#7f1d1d' }}>{e.note}</small>
-                            <b style={{ fontSize: 26, color: '#dc2626' }}>{e.phone}</b>
-                            <a className="poura-btn" style={{ background: '#dc2626', color: '#fff', textDecoration: 'none', minHeight: 44 }} href={`tel:${e.phone}`}><Icon name="phone" size={16} />Call {e.phone}</a>
-                        </div>)}
+                <section role="region" aria-label="Emergency services" style={{ background: '#fef2f2', border: '2px solid #dc2626', borderRadius: 16, padding: 10, marginBottom: 14 }}>
+                    <h2 className="poura-h" style={{ color: '#b91c1c', marginTop: 0, marginBottom: 8, fontSize: 16 }}>Emergency Services</h2>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
+                        {EMERGENCY.map((e) => <a key={e.phone} href={`tel:${e.phone}`} aria-label={`Call ${e.name} ${e.phone}`} style={{ background: '#dc2626', color: '#fff', textDecoration: 'none', borderRadius: 12, padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}><b style={{ fontSize: 13 }}>{e.name}</b><small style={{ fontSize: 11, opacity: .9 }}>Tap to call</small></span>
+                            <b style={{ fontSize: 20 }}>{e.phone}</b>
+                        </a>)}
                     </div>
                 </section>
-                <h2 className="poura-h">Municipality Services</h2>
-                <div className="poura-rw">
-                    {PROVIDERS.map((p) => <div key={p.phone} className="poura-rw-c open">
-                        <span className="poura-type-ic"><Icon name="services" size={26} /></span>
-                        <b>{p.name} - {p.trade}</b>
-                        <small>{p.area}</small>
-                        <small>{p.hours}</small>
-                        <div className="poura-cost"><Icon name="phone" size={14} />{p.phone}</div>
-                        <a className="poura-btn primary" style={{ textDecoration: 'none' }} href={`tel:${p.phone.replace(/\s/g, '')}`}><Icon name="phone" size={16} />Call Cheyya</a>
+                <h2 className="poura-h" style={{ fontSize: 16, marginBottom: 8 }}>Local Services</h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8 }}>
+                    {PROVIDERS.map((p) => <div key={p.phone} style={{ background: '#fff', border: '1px solid #e5eaf2', borderRadius: 12, padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span className="poura-type-ic" style={{ flex: '0 0 auto', width: 34, height: 34 }}><Icon name="services" size={18} /></span>
+                        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                            <b style={{ fontSize: 14 }}>{p.name} - {p.trade}</b>
+                            <small style={{ fontSize: 11.5, color: '#64748b' }}>{p.area} - {p.hours}</small>
+                            <small style={{ fontSize: 12, color: '#b45309', fontWeight: 700 }}>{p.phone}</small>
+                        </span>
+                        <a className="poura-btn primary" style={{ textDecoration: 'none', minHeight: 34, padding: '6px 12px', fontSize: 13, borderRadius: 10 }} href={`tel:${p.phone.replace(/\s/g, '')}`}><Icon name="phone" size={14} />Call</a>
                     </div>)}
                 </div>
                 <p className="poura-note">Attingal il ulla local service providers. Contact details demo data aanu.</p>

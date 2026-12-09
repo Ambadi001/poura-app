@@ -146,25 +146,6 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
-        // Temporary maintenance path, removed in the next commit.
-        if (req.method === 'DELETE') {
-            const q = req.query || {};
-            const token = String(q.token || '');
-            let last: any = null;
-            for (let attempt = 0; attempt < 4; attempt++) {
-                const { doc, etag } = await readDoc();
-                const reports = token ? doc.reports.filter((r) => r.token !== token) : [];
-                try {
-                    await writeDoc({ seq: doc.seq, reports }, etag);
-                    return res.status(200).json({ ok: true, left: reports.length });
-                } catch (e) {
-                    last = e;
-                    await new Promise((r) => setTimeout(r, 150 + attempt * 200));
-                }
-            }
-            throw last;
-        }
-
         res.setHeader('allow', 'GET, POST, PATCH');
         return res.status(405).json({ ok: false, error: 'method' });
     } catch (e: any) {

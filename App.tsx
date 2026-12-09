@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import logoFull from './6-logo.png';
 import logoIcon from './5-logo-icon.png';
 
@@ -40,27 +40,29 @@ const START: Report[] = [
 const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak'];
 const LOCS = ['Kacheri Jn, Attingal', 'Attingal Bus Stand', 'Govt Polytechnic College, Attingal', 'Moonnumukku', 'Alamcode', 'Chirayinkeezhu Road'];
 
-// One shared store for the citizen app and the Municipality Dashboard.
-// Reports submitted on the Report tab are saved here, so the Dashboard reads them back
-// (and they survive a page reload). Demo complaints stay in the list too.
-const STORE = 'poura-state-v1';
-type Saved = { reports?: Report[]; points?: number; myReports?: number; counter?: number };
+// The report list lives on the server (see api/reports.ts), so a report sent from one
+// phone shows up on the Municipality Dashboard on any device. The browser keeps a copy
+// only so the app still shows the last known list when the network is down.
+const CACHE = 'poura-cache-v1';
+const COINS = 'poura-coins-v1';
+type Cached = { reports?: Report[] };
+type Coins = { points?: number; myReports?: number };
 const num = (t: string) => Number(t.replace(/\D/g, '')) || 0;
-function loadSaved(): Saved {
-    try {
-        const raw = localStorage.getItem(STORE);
-        if (!raw) return {};
-        const p = JSON.parse(raw);
-        return p && typeof p === 'object' ? (p as Saved) : {};
-    } catch { return {}; }
+function readJSON<T>(key: string): T | null {
+    try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : null; } catch { return null; }
 }
-function savedReports(s: Saved): Report[] {
-    const mine = Array.isArray(s.reports) ? s.reports.filter((r) => r && typeof r.token === 'string') : [];
+function writeJSON(key: string, value: unknown) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked or full */ }
+}
+function readCache(): Report[] {
+    const c = readJSON<Cached>(CACHE);
+    return c && Array.isArray(c.reports) ? c.reports.filter((r) => r && typeof r.token === 'string') : [];
+}
+function writeCache(reports: Report[]) { writeJSON(CACHE, { reports }); }
+// The demo complaints always stay in the list, newest first, without duplicates.
+function withDemo(mine: Report[]): Report[] {
     const have = new Set(mine.map((r) => r.token));
     return [...mine, ...START.filter((r) => !have.has(r.token))].sort((a, b) => num(b.token) - num(a.token));
-}
-function nextCounter(s: Saved): number {
-    return Math.max(129, savedReports(s).reduce((m, r) => Math.max(m, num(r.token)), 0) + 1);
 }
 function clock(): string {
     const d = new Date();
@@ -127,15 +129,20 @@ const STEPS: [string, string, string][] = [
     ['03', 'Municipality fix cheyyum', 'Dashboard il complaint kaanum. Status live aayi track cheyyam, report cheythal POURA Coins kittum.'],
 ];
 
-const ADMIN_EMAIL = 'ambadis7797@gmail.com';
+// Municipality staff who may open the Dashboard. Add their emails here.
+const ADMINS = ['ambadis7797@gmail.com'];
+// Reports that came in before this list, so the totals keep the app's history.
+const HIST_TOTAL = 124;
+const HIST_FIXED = 82;
 
 export function App() {
-    const [admin, setAdmin] = useState<boolean>(() => { try { return sessionStorage.getItem('poura-admin') === ADMIN_EMAIL; } catch { return false; } });
+    const [admin, setAdmin] = useState<boolean>(() => { try { return ADMINS.indexOf(sessionStorage.getItem('poura-admin') || '') >= 0; } catch { return false; } });
     const [adminEmail, setAdminEmail] = useState('');
     const [adminErr, setAdminErr] = useState('');
     function adminLogin() {
-        if (adminEmail.trim().toLowerCase() === ADMIN_EMAIL) {
-            try { sessionStorage.setItem('poura-admin', ADMIN_EMAIL); } catch { /* ignore */ }
+        const who = adminEmail.trim().toLowerCase();
+        if (ADMINS.indexOf(who) >= 0) {
+            try { sessionStorage.setItem('poura-admin', who); } catch { /* ignore */ }
             setAdmin(true); setAdminErr(''); setAdminEmail('');
         } else { setAdminErr('Ee email ku admin access illa.'); }
     }
@@ -144,21 +151,42 @@ export function App() {
         setAdmin(false); setTab('home');
     }
     const [tab, setTab] = useState<Tab>('home');
-    const [boot] = useState<Saved>(() => loadSaved());
-    const [reports, setReports] = useState<Report[]>(() => savedReports(boot));
-    const [points, setPoints] = useState<number>(() => (typeof boot.points === 'number' ? boot.points : 120));
-    const [myReports, setMyReports] = useState<number>(() => (typeof boot.myReports === 'number' ? boot.myReports : 7));
+    const [reports, setReports] = useState<Report[]>(() => withDemo(readCache()));
+    const [points, setPoints] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.points === 'number' ? c.points : 120; });
+    const [myReports, setMyReports] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.myReports === 'number' ? c.myReports : 7; });
     const [code, setCode] = useState('');
-    const [counter, setCounter] = useState<number>(() => nextCounter(boot));
+    const [sync, setSync] = useState<'loading' | 'live' | 'cached'>('loading');
+    const [syncedAt, setSyncedAt] = useState('');
 
-    useEffect(() => {
-        const payload = (rs: Report[]) => JSON.stringify({ reports: rs, points, myReports, counter });
+    useEffect(() => { writeJSON(COINS, { points, myReports }); }, [points, myReports]);
+
+    // Pull the shared list from the server. If it fails we keep showing the last known list.
+    const pull = useCallback(async () => {
         try {
-            localStorage.setItem(STORE, payload(reports));
+            const r = await fetch('/api/reports', { cache: 'no-store' });
+            if (!r.ok) throw new Error('http ' + r.status);
+            const j = await r.json();
+            const list: Report[] = Array.isArray(j.reports) ? j.reports.filter((x: Report) => x && typeof x.token === 'string') : [];
+            setReports(withDemo(list));
+            writeCache(list);
+            setSync('live');
+            setSyncedAt(clock());
+            return true;
         } catch {
-            try { localStorage.setItem(STORE, payload(reports.map((r) => ({ ...r, photo: undefined })))); } catch { /* storage blocked */ }
+            setSync('cached');
+            return false;
         }
-    }, [reports, points, myReports, counter]);
+    }, []);
+
+    useEffect(() => { pull(); }, [pull]);
+
+    // Staff open the Dashboard on other phones, so refresh it while it is open.
+    useEffect(() => {
+        if (tab !== 'dash' || !admin) return;
+        pull();
+        const id = window.setInterval(() => { pull(); }, 25000);
+        return () => window.clearInterval(id);
+    }, [tab, admin, pull]);
     const [type, setType] = useState(TYPES[0]);
     const [loc, setLoc] = useState(LOCS[0]);
     const [desc, setDesc] = useState('');
@@ -168,23 +196,40 @@ export function App() {
     const [tracked, setTracked] = useState<Report | null | undefined>(undefined);
     const [toast, setToast] = useState('');
 
-    const added = counter - 129;
-    const fixedExtra = reports.filter((r) => r.status === 'fixed').length - 2;
-    const total = 128 + added;
-    const fixed = 84 + fixedExtra;
+    const total = HIST_TOTAL + reports.length;
+    const fixed = HIST_FIXED + reports.filter((r) => r.status === 'fixed').length;
     const pending = total - fixed;
-    const rate = Math.round((fixed / total) * 100);
+    const rate = total ? Math.round((fixed / total) * 100) : 0;
 
     const go = (t: Tab) => { setTab(t); setToast(''); window.scrollTo(0, 0); };
 
-    function submit() {
-        const t = 'ATR-' + counter;
-        setReports([{ token: t, type, loc, desc: desc || 'Photo il kaanunna problem', status: 'pending', time: clock(), photo: photo || undefined }, ...reports]);
-        setCounter(counter + 1);
+    async function submit() {
+        const text = desc || 'Photo il kaanunna problem';
+        let rec: Report | null = null;
+        let sent = true;
+        try {
+            const r = await fetch('/api/reports', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ type, loc, desc: text, photo: photo || undefined }),
+            });
+            const j = await r.json().catch(() => null);
+            if (r.ok && j && j.report) rec = j.report as Report; else sent = false;
+        } catch { sent = false; }
+        if (!rec) {
+            const local = readCache().filter((x) => !START.some((d) => d.token === x.token));
+            rec = { token: 'ATR-' + (129 + local.length), type, loc, desc: text, status: 'pending', time: clock(), photo: photo || undefined };
+            writeCache([rec, ...local]);
+        }
+        const made = rec;
+        setReports((prev) => withDemo([made, ...prev.filter((x) => x.token !== made.token)]));
         setPoints(points + 10);
         setMyReports(myReports + 1);
-        setToken(t);
-        setToast(myReports + 1 >= 10 && (myReports + 1) % 10 === 0 ? `Success! Token: ${t} | +10 Coins | Oru Maram nadum!` : `Success! Token: ${t} | +10 Coins!`);
+        setToken(made.token);
+        const n = myReports + 1;
+        setToast(sent
+            ? (n >= 10 && n % 10 === 0 ? `Success! Token: ${made.token} | +10 Coins | Oru Maram nadum!` : `Success! Token: ${made.token} | +10 Coins!`)
+            : `Token: ${made.token} | Server ilekku pokunnilla, ithu ee phone il mathram save aayi.`);
         setDesc('');
         setPhoto(null);
     }
@@ -192,13 +237,23 @@ export function App() {
         const v = query.trim().toUpperCase();
         setTracked(reports.find((r) => r.token === v) ?? null);
     }
-    function markFixed() {
-        const p = reports.find((r) => r.status === 'pending');
+    async function markFixed() {
+        const demo = new Set(START.map((d) => d.token));
+        const p = reports.find((r) => r.status === 'pending' && !demo.has(r.token)) || reports.find((r) => r.status === 'pending');
         if (!p) { setToast('Pending complaint onnum illa.'); return; }
-        setReports(reports.map((r) => (r === p ? { ...r, status: 'fixed' } : r)));
+        setReports((prev) => prev.map((r) => (r.token === p.token ? { ...r, status: 'fixed' as Status } : r)));
         setPoints(points + 50);
         setToast(`${p.token} Fixed Aakki! Citizen nu +50 Coins kitti.`);
         if (tracked && tracked.token === p.token) setTracked({ ...p, status: 'fixed' });
+        if (demo.has(p.token)) return;
+        try {
+            await fetch('/api/reports', {
+                method: 'PATCH',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ token: p.token, status: 'fixed' }),
+            });
+            writeCache(readCache().map((r) => (r.token === p.token ? { ...r, status: 'fixed' as Status } : r)));
+        } catch { /* stays fixed on this phone only */ }
     }
     function redeem(r: Reward) {
         if (points < r.cost) return;
@@ -425,6 +480,12 @@ export function App() {
                             <p>Attingal Municipality</p>
                         </div>
                     </div>
+                    <p className="poura-note" role="status" style={{ marginTop: 4 }}>
+                        {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
+                        {sync === 'loading' && 'Server ninnu reports load aakunnu...'}
+                        {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
+                        {' '}<button type="button" className="poura-btn ghost" style={{ minHeight: 26, padding: '0 10px', fontSize: 12 }} onClick={() => { pull(); }}>Refresh</button>
+                    </p>
                     <div className="poura-kpis">
                         <div><span>Total</span><b>{total}</b></div>
                         <div className="warn"><span>Pending</span><b>{pending}</b></div>

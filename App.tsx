@@ -94,6 +94,7 @@ function readSubsCache(): Subs {
 function writeSubsCache(subs: Subs) { writeJSON(CACHE_SUBS, subs); }
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function dayMonth(d: Date) { return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+function jobsWord(n: number) { return `${n} job${n === 1 ? '' : 's'}`; }
 function isoDay(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 // The demo complaints always stay in the list, newest first, without duplicates.
 function withDemo(mine: Report[]): Report[] {
@@ -841,8 +842,8 @@ export function App() {
                             </div>
                             {p.state === 'trial' && <small style={{ flex: '1 1 100%', color: '#0f766e' }}>
                                 {p.done > 0
-                                    ? `${p.received} jobs received, ${p.done} completed. At Rs ${FEE_PER_JOB} a job that would have been Rs ${p.worth}.`
-                                    : `${p.received} jobs received so far. Subscription il job limit illa.`}
+                                    ? `${jobsWord(p.received)} received, ${p.done} completed. At Rs ${FEE_PER_JOB} a job that would have been Rs ${p.worth}.`
+                                    : `${jobsWord(p.received)} received so far. Subscription il job limit illa.`}
                             </small>}
                             {(p.state === 'due' || p.state === 'active') && <div style={{ flex: '1 1 100%' }}>
                                 <button type="button" className="poura-btn primary" style={{ minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => setPayFor(payFor === p.key ? '' : p.key)}>Pay Rs {SUB_PRICE}</button>

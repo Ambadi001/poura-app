@@ -40,14 +40,14 @@ const START: Report[] = [
     { token: 'ATR-126', type: 'Waste Koon', loc: 'Moonnumukku', desc: 'Waste 3 divasam aayi korathe illa', status: 'fixed', time: '2 hr munpu' },
     { token: 'ATR-125', type: 'Vellam Leak', loc: 'Govt Polytechnic College, Attingal', desc: 'Pipe pottippoyi, vellam waste aakunnu', status: 'fixed', time: '5 hr munpu' },
 ];
-const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak'];
+const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak', 'Other'];
 const LOCS = ['Kacheri Jn, Attingal', 'Attingal Bus Stand', 'Govt Polytechnic College, Attingal', 'Moonnumukku', 'Alamcode', 'Chirayinkeezhu Road'];
 
 // The report list lives on the server (see api/reports.ts), so a report sent from one
 // phone shows up on the Municipality Dashboard on any device. The browser keeps a copy
 // only so the app still shows the last known list when the network is down.
 const CACHE = 'poura-cache-v1';
-const COINS = 'poura-coins-v1';
+const COINS = 'poura-coins-v2';
 type Cached = { reports?: Report[] };
 type Coins = { points?: number; myReports?: number };
 const num = (t: string) => Number(t.replace(/\D/g, '')) || 0;
@@ -132,6 +132,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
         case 'Street Light': return <svg {...p}><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></svg>;
         case 'Waste Koon': return <svg {...p}><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
         case 'Vellam Leak': return <svg {...p}><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" /></svg>;
+        case 'Other': return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>;
         case 'home': return <svg {...p}><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></svg>;
         case 'report': return <svg {...p}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
         case 'track': return <svg {...p}><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>;
@@ -179,10 +180,10 @@ function Item({ r, detail }: { r: Report; detail?: boolean }) {
 
 // The one brand lockup. Header, hero and footer all render this component;
 // only the scale changes, so the app presents a single brand treatment.
-function Brand({ tone = 'light', size = 'sm' }: { tone?: 'light' | 'dark'; size?: 'sm' | 'lg' }) {
+function Brand({ tone = 'light', size = 'sm', sub }: { tone?: 'light' | 'dark'; size?: 'sm' | 'lg'; sub?: string }) {
     return <span className={`poura-brandmark ${size === 'lg' ? 'lg' : 'sm'} ${tone === 'dark' ? 'on-dark' : ''}`}>
         <span className="poura-brandmark-ic"><img src={logoIcon} alt="" /></span>
-        <span className="poura-brandmark-tx"><b>{BRAND_ML}</b><small>{BRAND_EN}</small></span>
+        <span className="poura-brandmark-tx"><b>{BRAND_ML}</b><small>{sub || BRAND_EN}</small></span>
     </span>;
 }
 
@@ -215,8 +216,8 @@ export function App() {
     }
     const [tab, setTab] = useState<Tab>('home');
     const [reports, setReports] = useState<Report[]>(() => withDemo(readCache()));
-    const [points, setPoints] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.points === 'number' ? c.points : 120; });
-    const [myReports, setMyReports] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.myReports === 'number' ? c.myReports : 7; });
+    const [points, setPoints] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.points === 'number' ? c.points : 0; });
+    const [myReports, setMyReports] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.myReports === 'number' ? c.myReports : 0; });
     const [code, setCode] = useState('');
     const [sync, setSync] = useState<'loading' | 'live' | 'cached'>('loading');
     const [syncedAt, setSyncedAt] = useState('');
@@ -298,7 +299,9 @@ export function App() {
         } catch { sent = false; }
         if (!rec) {
             const local = readCache().filter((x) => !START.some((d) => d.token === x.token));
-            rec = { token: 'ATR-' + (129 + local.length), type, loc, desc: text, status: 'pending', time: clock(), photo: photo || undefined };
+            const nums = local.map((x) => num(x.token));
+            const nextN = Math.max(128, ...nums) + 1;
+            rec = { token: 'ATR-' + nextN, type, loc, desc: text, status: 'pending', time: clock(), photo: photo || undefined };
             writeCache([rec, ...local]);
         }
         const made = rec;
@@ -378,7 +381,7 @@ export function App() {
         <header className="poura-top">
             <div className="poura-top-in">
                 <div className="poura-brand" onClick={() => go('home')}>
-                    <Brand tone="dark" />
+                    <Brand tone="dark" sub="Attingal Municipality" />
                 </div>
                 <nav className="poura-nav" role="tablist">
                     {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
@@ -389,10 +392,11 @@ export function App() {
 
         {tab === 'home' && <section className="poura-hero">
             <div className="poura-hero-in">
-                <div className="poura-hero-brand"><Brand tone="dark" size="lg" /></div>
+                <div className="poura-hero-brand"><Brand size="lg" /></div>
                 <span className="poura-live"><i />LIVE • ATTINGAL</span>
-                <h1>Oru Photo. Oru Click.<br />Oru Maattam.</h1>
-                <p className="poura-lead">Oru Photo, Oru Click - Ente Naadu Shariyakum. Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Report cheyya, Municipality direct aayi kanum.</p>
+                <h1 className="poura-hero-name">{BRAND_ML}</h1>
+                <p className="poura-hero-en">{BRAND_EN}</p>
+                <p className="poura-lead">Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Oru photo edukku, report cheyya - Municipality direct aayi kanum.</p>
                 <div className="poura-cta">
                     <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />Ippo Report Cheyya</button>
                     <button type="button" className="poura-btn ghost" onClick={() => go('track')}>Complaint Track Cheyya<Icon name="arrow" size={16} /></button>
@@ -440,7 +444,7 @@ export function App() {
                 <section className="poura-panel">
                     <h2 className="poura-h">Puthiya Problem Report Cheyya</h2>
                     <p className="poura-sub">Photo edukku, Type select cheyya, Submit cheyya. 10 Second mathi.</p>
-                    <div className="poura-label"><span>1</span>Problem Type Select Cheyya</div>
+                    <div className="poura-label"><span>1</span>Select Problem Type</div>
                     <div className="poura-grid">
                         {TYPES.map((t) => <button key={t} type="button" className={`poura-opt ${type === t ? 'active' : ''}`} onClick={() => setType(t)}><Icon name={t} size={26} /><b>{t}</b></button>)}
                     </div>
@@ -608,6 +612,7 @@ export function App() {
         <footer className="poura-foot">
             <Brand />
             <p className="poura-foot-note">Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</p>
+            <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;
 }

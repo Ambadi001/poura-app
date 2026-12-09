@@ -24,6 +24,13 @@ const PROVIDERS: Provider[] = [
     { name: 'Lekha', trade: 'Home Nurse', area: 'Attingal', phone: '90000 00108', hours: '24 hours' },
 ];
 
+const EMERGENCY = [
+    { name: 'Police', phone: '112', note: 'All emergencies (ERSS)' },
+    { name: 'Ambulance', phone: '108', note: 'Medical emergency' },
+    { name: 'Fire', phone: '101', note: 'Fire and rescue' },
+    { name: 'Women Helpline', phone: '1091', note: 'Women in distress' },
+];
+
 const START: Report[] = [
     { token: 'ATR-128', type: 'Road Kuzhy', loc: 'Kacheri Jn, Attingal', desc: 'Valiya kuzhy, bike pokan pattunnilla', status: 'pending', time: '10 min munpu' },
     { token: 'ATR-127', type: 'Street Light', loc: 'Attingal Bus Stand', desc: '2 divasam aayi light illa, rathri pediyaanu', status: 'pending', time: '1 hr munpu' },
@@ -321,6 +328,17 @@ export function App() {
             </>}
 
             {tab === 'services' && <>
+                <section role="region" aria-label="Emergency services" style={{ background: '#fef2f2', border: '2px solid #dc2626', borderRadius: 20, padding: 16, marginBottom: 20 }}>
+                    <h2 className="poura-h" style={{ color: '#b91c1c', marginTop: 0 }}>Emergency Services</h2>
+                    <div className="poura-grid">
+                        {EMERGENCY.map((e) => <div key={e.phone} style={{ background: '#fff', border: '1px solid #fecaca', borderRadius: 14, padding: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            <b style={{ color: '#991b1b' }}>{e.name}</b>
+                            <small style={{ color: '#7f1d1d' }}>{e.note}</small>
+                            <b style={{ fontSize: 26, color: '#dc2626' }}>{e.phone}</b>
+                            <a className="poura-btn" style={{ background: '#dc2626', color: '#fff', textDecoration: 'none', minHeight: 44 }} href={`tel:${e.phone}`}><Icon name="phone" size={16} />Call {e.phone}</a>
+                        </div>)}
+                    </div>
+                </section>
                 <h2 className="poura-h">Municipality Services</h2>
                 <div className="poura-rw">
                     {PROVIDERS.map((p) => <div key={p.phone} className="poura-rw-c open">

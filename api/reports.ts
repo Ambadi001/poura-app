@@ -45,7 +45,9 @@ type SvcRec = {
     time: string;
     at: string;
 };
-type Doc = { seq: number; reports: Rec[]; requests: SvcRec[] };
+// Provider subscriptions (demo billing): provider key -> the day the paid month runs out.
+type Subs = Record<string, string>;
+type Doc = { seq: number; reports: Rec[]; requests: SvcRec[]; subs: Subs };
 
 const snapPath = (seq: number) => PREFIX + seq + '.json';
 
@@ -79,9 +81,10 @@ function parseDoc(text: string): Doc {
             seq: typeof j.seq === 'number' ? j.seq : START_SEQ,
             reports: Array.isArray(j.reports) ? j.reports : [],
             requests: Array.isArray(j.requests) ? j.requests : [],
+            subs: j.subs && typeof j.subs === 'object' && !Array.isArray(j.subs) ? j.subs : {},
         };
     } catch {
-        return { seq: START_SEQ, reports: [], requests: [] };
+        return { seq: START_SEQ, reports: [], requests: [], subs: {} };
     }
 }
 
@@ -108,7 +111,7 @@ async function readDoc(): Promise<{ doc: Doc; older: string[] }> {
             }
             return { doc: legacy, older: [] };
         }
-        return { doc: { seq: START_SEQ, reports: [], requests: [] }, older: [] };
+        return { doc: { seq: START_SEQ, reports: [], requests: [], subs: {} }, older: [] };
     }
     found.sort((a, b) => b.seq - a.seq);
     const newest = found[0];
@@ -154,7 +157,7 @@ export default async function handler(req: any, res: any) {
         if (req.method === 'GET') {
             const { doc, older } = await readDoc();
             await tidy(older);
-            return res.status(200).json({ ok: true, reports: doc.reports, requests: doc.requests, seq: doc.seq });
+            return res.status(200).json({ ok: true, reports: doc.reports, requests: doc.requests, subs: doc.subs || {}, seq: doc.seq });
         }
 
         if (req.method === 'POST' && (req.body || {}).kind === 'service') {
@@ -226,6 +229,32 @@ export default async function handler(req: any, res: any) {
                 } catch (e) {
                     last = e; // someone else took this number: read again and retry
                     await new Promise((r) => setTimeout(r, 80 + attempt * 180));
+                }
+            }
+            throw last;
+        }
+
+        // Provider subscription (demo billing). until = 'YYYY-MM-DD', or '' to clear it.
+        if ((req.method === 'PATCH' || req.method === 'PUT') && (req.body || {}).kind === 'sub') {
+            const b = req.body || {};
+            const provider = String(b.provider || '').slice(0, 80);
+            const until = String(b.until || '');
+            if (!provider) return res.status(400).json({ ok: false, error: 'provider' });
+            if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return res.status(400).json({ ok: false, error: 'until' });
+
+            let last: any = null;
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const { doc, older } = await readDoc();
+                const subs: Subs = { ...(doc.subs || {}) };
+                if (until) subs[provider] = until;
+                else delete subs[provider];
+                try {
+                    await writeSnapshot({ ...doc, seq: doc.seq + 1, subs });
+                    await tidy(older);
+                    return res.status(200).json({ ok: true, subs });
+                } catch (e) {
+                    last = e;
+                    await new Promise((r) => setTimeout(r, 100 + attempt * 180));
                 }
             }
             throw last;

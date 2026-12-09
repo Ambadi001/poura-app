@@ -287,15 +287,19 @@ export default async function handler(req: any, res: any) {
             const b = req.body || {};
             const token = String(b.token || '');
             const who = String(b.admin || '').trim().toLowerCase();
+            // A DELETE body is not always parsed, so the kind may arrive as ?kind=service.
+            const svc = String((req.query && req.query.kind) || b.kind || '') === 'service';
             if (!token) return res.status(400).json({ ok: false, error: 'token' });
             if (ADMINS.indexOf(who) < 0) return res.status(403).json({ ok: false, error: 'not_admin' });
 
             for (let attempt = 0; attempt < 5; attempt++) {
                 const { doc, older } = await readDoc();
-                const reports = doc.reports.filter((r) => r.token !== token);
-                if (reports.length === doc.reports.length) return res.status(404).json({ ok: false, error: 'not_found' });
+                const reports = svc ? doc.reports : doc.reports.filter((r) => r.token !== token);
+                const requests = svc ? doc.requests.filter((r) => r.token !== token) : doc.requests;
+                const hit = svc ? requests.length !== doc.requests.length : reports.length !== doc.reports.length;
+                if (!hit) return res.status(404).json({ ok: false, error: 'not_found' });
                 try {
-                    await writeSnapshot({ ...doc, seq: doc.seq + 1, reports });
+                    await writeSnapshot({ ...doc, seq: doc.seq + 1, reports, requests });
                     await tidy(older);
                     return res.status(200).json({ ok: true, removed: token });
                 } catch (e) {

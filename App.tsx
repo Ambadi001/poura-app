@@ -650,7 +650,7 @@ export function App() {
                         {WHEN_OPTS.map((w) => <option key={w}>{w}</option>)}
                     </select>
                     <button type="button" className="poura-btn primary wide" onClick={sendService} disabled={svcBusy}>{svcBusy ? 'Pokunnu...' : 'Request Submit Cheyya'}</button>
-                    <button type="button" className="poura-btn ghost wide" onClick={() => { setSvcProvider(null); setSvcRef(''); }}>Cancel</button>
+                    <button type="button" onClick={() => { setSvcProvider(null); setSvcRef(''); }} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Cancel</button>
                     {svcRef && <div className="poura-toast" role="status">Request poyi! Reference {svcRef}. Municipality ninnu provider ne route cheyyum.</div>}
                     <p className="poura-note">Request Municipality dashboard il varum, avar provider ne route cheyyum.</p>
                 </section>}

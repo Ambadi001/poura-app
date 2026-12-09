@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import logoFull from './6-logo.png';
 import logoIcon from './5-logo-icon.png';
 
 type Status = 'pending' | 'fixed';
@@ -177,7 +176,7 @@ function Item({ r, detail }: { r: Report; detail?: boolean }) {
 const STEPS: [string, string, string][] = [
     ['01', 'Photo edukku', 'Road il kuzhy, light, waste, vellam leak. Ethu problem aayalum oru photo mathi.'],
     ['02', 'Report cheyya', 'Type select cheyya, location kodukku, submit. 10 second mathi, token number kittum.'],
-    ['03', 'Municipality fix cheyyum', 'Dashboard il complaint kaanum. Status live aayi track cheyyam, report cheythal POURA Coins kittum.'],
+    ['03', 'Municipality fix cheyyum', 'Dashboard il complaint kaanum. Status live aayi track cheyyam, report cheythal Naadu Coins kittum.'],
 ];
 
 // Municipality staff who may open the Dashboard. Add their emails here.
@@ -326,7 +325,7 @@ export function App() {
     }
     function redeem(r: Reward) {
         if (points < r.cost) return;
-        const c = 'POURA-' + (4200 + Math.floor(Math.random() * 800));
+        const c = 'NAADU-' + (4200 + Math.floor(Math.random() * 800));
         setPoints(points - r.cost);
         setCode(`${r.title} - Code ${c}. Kadayil ee code kaanikku (demo).`);
     }
@@ -364,8 +363,8 @@ export function App() {
         <header className="poura-top">
             <div className="poura-top-in">
                 <div className="poura-brand" onClick={() => go('home')}>
-                    <span className="poura-logo"><img src={logoIcon} alt="POURA logo" /></span>
-                    <span><b>POURA</b><small>Attingal Municipality</small></span>
+                    <span className="poura-logo"><img src={logoIcon} alt="Ente Naad, Ente App" /></span>
+                    <span><b className="poura-ml">എന്റെ നാട്, എന്റെ ആപ്പ്</b><small>Attingal Municipality</small></span>
                 </div>
                 <nav className="poura-nav" role="tablist">
                     {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
@@ -376,9 +375,12 @@ export function App() {
 
         {tab === 'home' && <section className="poura-hero">
             <div className="poura-hero-in">
-                <div className="poura-herologo"><img src={logoFull} alt="POURA - Ninte Naadu, Ninte App" /></div>
+                <div className="poura-herologo poura-lockup">
+                    <img src={logoIcon} alt="" />
+                    <span><b>എന്റെ നാട്, എന്റെ ആപ്പ്</b><small>Ente Naad, Ente App</small></span>
+                </div>
                 <span className="poura-live"><i />LIVE • ATTINGAL</span>
-                <h1>Ninte Naadu,<br />Ninte App.</h1>
+                <h1>Oru Photo. Oru Click.<br />Oru Maattam.</h1>
                 <p className="poura-lead">Oru Photo, Oru Click - Ninte Naadu Shariyakum. Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Report cheyya, Municipality direct aayi kanum.</p>
                 <div className="poura-cta">
                     <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />Ippo Report Cheyya</button>
@@ -413,7 +415,7 @@ export function App() {
                         {list.slice(0, 4)}
                     </section>
                     <section className="poura-panel poura-points">
-                        <span className="poura-badge"><Icon name="coin" size={14} />POURA Coins</span>
+                        <span className="poura-badge"><Icon name="coin" size={14} />Naadu Coins</span>
                         <div className="poura-big">{points}</div>
                         <p>Report cheythal +10 Coins. Fix aayal +50 Coins. Coins kodukku local kadayil free chaya, porotta, movie offer.</p>
                         <div className="poura-bar"><i style={{ width: `${Math.min(100, (points / 200) * 100)}%` }} /></div>
@@ -461,7 +463,7 @@ export function App() {
                         <h2 className="poura-h">Report Success Aayi!</h2>
                         <p>Ninte Token Number</p>
                         <div className="poura-bigtoken">{token}</div>
-                        <p>+10 POURA Points kitti!</p>
+                        <p>+10 Naadu Points kitti!</p>
                         <p className="poura-note">Status track cheyyan Track Tab il poyi Token Number nokku.</p>
                         <button type="button" className="poura-btn primary wide" onClick={() => { setQuery(token); setTracked(undefined); go('track'); }}>Track Cheyya<Icon name="arrow" size={16} /></button>
                     </section>}
@@ -491,7 +493,7 @@ export function App() {
 
             {tab === 'rewards' && <>
                 <section className="poura-points poura-rhero">
-                    <span className="poura-badge"><Icon name="coin" size={14} />Ninte POURA Coins</span>
+                    <span className="poura-badge"><Icon name="coin" size={14} />Ninte Naadu Coins</span>
                     <div className="poura-big">{points}</div>
                     <p>Oro report num 10 Coins. Complaint fix aayal +50 Coins. Coins kodukku Attingal ile kadakalil rewards edukku.</p>
                 </section>
@@ -582,7 +584,7 @@ export function App() {
                         {toast && <div className="poura-toast" role="status">{toast}</div>}
                     </section>
                     <section className="poura-panel">
-                        <h2 className="poura-h">Top Citizens - POURA Heroes</h2>
+                        <h2 className="poura-h">Top Citizens - Naadu Heroes</h2>
                         {[['1', 'Anu - GPTC Attingal', '340'], ['2', 'Adithyan - Kacheri Jn', '280'], ['3', 'Meera - Moonnumukku', '210']].map(([n, name, p]) =>
                             <div className="poura-leader" key={n}><span className={`poura-rank r${n}`}>{n}</span><span>{name}</span><b>{p} coins</b></div>)}
                     </section>
@@ -590,6 +592,6 @@ export function App() {
             </>}
         </main>
 
-        <footer className="poura-foot">POURA • Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</footer>
+        <footer className="poura-foot"><b className="poura-ml">എന്റെ നാട്, എന്റെ ആപ്പ്</b> • Ente Naad, Ente App • Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</footer>
     </div>;
 }

@@ -673,7 +673,15 @@ export function App() {
                     </select>
                     <button type="button" className="poura-btn primary wide" onClick={sendService} disabled={svcBusy}>{svcBusy ? 'Pokunnu...' : 'Request Submit Cheyya'}</button>
                     <button type="button" onClick={() => { setSvcProvider(null); setSvcRef(''); }} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Cancel</button>
-                    {svcRef && <div className="poura-toast" role="status">Request poyi! Reference {svcRef}. Municipality ninnu provider ne route cheyyum.</div>}
+                    {svcRef && <div role="status" style={{ marginTop: 12, background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: 12, padding: '12px' }}>
+                        <b style={{ display: 'block', color: '#065f46', fontSize: 14.5 }}>Request poyi! Reference {svcRef}</b>
+                        <p style={{ fontSize: 13, color: '#065f46', margin: '5px 0 10px' }}>Municipality ninnu provider ne route cheyyum. Vendel ippo thanne vilikkaam:</p>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <span style={{ flex: 1, minWidth: 130, fontSize: 13, fontWeight: 700, color: '#0b1220' }}>{svcProvider.name} - {svcProvider.trade}<br /><span style={{ fontSize: 12.5, color: '#b45309' }}>{svcProvider.phone} <span style={{ fontSize: 10, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '1px 6px' }}>demo</span></span></span>
+                            <a href={`tel:${svcProvider.phone.replace(/\s/g, '')}`} style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '8px 16px', borderRadius: 12, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 13.5, textDecoration: 'none' }}><Icon name="phone" size={16} />Call Cheyya</a>
+                        </div>
+                        <small style={{ display: 'block', marginTop: 9, fontSize: 11.5, color: '#047857' }}>Demo number aanu - stage il real aarum vilikkilla.</small>
+                    </div>}
                     <p className="poura-note">Request Municipality dashboard il varum, avar provider ne route cheyyum.</p>
                 </section>}
             </>}

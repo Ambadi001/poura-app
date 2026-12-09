@@ -209,7 +209,9 @@ const STEPS: [string, string, string][] = [
 // Two separate gates, two separate lists. Adding someone to the municipality list
 // never gives them the service side.
 const MUNI_ADMINS = ['ambadis7797@gmail.com']; // Municipality Dashboard (civic complaints)
-const SERVICE_ADMINS = ['ambadis7797@gmail.com']; // Service Dashboard (provider jobs) - services owner only
+// Services owner list. ambadis7797 is a temporary fallback: it comes off once he confirms
+// he can sign in with ambadis7891.
+const SERVICE_ADMINS = ['ambadis7891@gmail.com', 'ambadis7797@gmail.com'];
 // Reports that came in before this list, so the totals keep the app's history.
 const HIST_TOTAL = 124;
 const HIST_FIXED = 82;

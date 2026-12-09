@@ -346,7 +346,7 @@ export function App() {
                             <small style={{ fontSize: 11.5, color: '#64748b' }}>{p.area} - {p.hours}</small>
                             <small style={{ fontSize: 12, color: '#b45309', fontWeight: 700 }}>{p.phone}</small>
                         </span>
-                        <a className="poura-btn primary" style={{ textDecoration: 'none', minHeight: 34, padding: '6px 12px', fontSize: 13, borderRadius: 10 }} href={`tel:${p.phone.replace(/\s/g, '')}`}><Icon name="phone" size={14} />Call</a>
+                        <span style={{ flex: '0 0 auto', fontSize: 11, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '3px 9px' }}>Demo number</span>
                     </div>)}
                 </div>
                 <p className="poura-note">Attingal il ulla local service providers. Contact details demo data aanu.</p>

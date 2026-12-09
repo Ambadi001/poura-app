@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import logoIcon from './5-logo-icon.png';
 
+// The brand lives in exactly two lines: change them to rename the app everywhere.
+const BRAND_ML = 'എന്റെ നാട്, എന്റെ ആപ്പ്';
+const BRAND_EN = 'Ente Naadu, Ente App';
+
 type Status = 'pending' | 'fixed';
 type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string; photo?: string };
 type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'dash';
@@ -363,8 +367,8 @@ export function App() {
         <header className="poura-top">
             <div className="poura-top-in">
                 <div className="poura-brand" onClick={() => go('home')}>
-                    <span className="poura-logo"><img src={logoIcon} alt="Ente Naad, Ente App" /></span>
-                    <span><b className="poura-ml">എന്റെ നാട്, എന്റെ ആപ്പ്</b><small>Attingal Municipality</small></span>
+                    <span className="poura-logo"><img src={logoIcon} alt={BRAND_EN} /></span>
+                    <span><b className="poura-ml">{BRAND_ML}</b><small>Attingal Municipality</small></span>
                 </div>
                 <nav className="poura-nav" role="tablist">
                     {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
@@ -377,7 +381,7 @@ export function App() {
             <div className="poura-hero-in">
                 <div className="poura-herologo poura-lockup">
                     <img src={logoIcon} alt="" />
-                    <span><b>എന്റെ നാട്, എന്റെ ആപ്പ്</b><small>Ente Naad, Ente App</small></span>
+                    <span><b>{BRAND_ML}</b><small>{BRAND_EN}</small></span>
                 </div>
                 <span className="poura-live"><i />LIVE • ATTINGAL</span>
                 <h1>Oru Photo. Oru Click.<br />Oru Maattam.</h1>
@@ -592,6 +596,6 @@ export function App() {
             </>}
         </main>
 
-        <footer className="poura-foot"><b className="poura-ml">എന്റെ നാട്, എന്റെ ആപ്പ്</b> • Ente Naad, Ente App • Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</footer>
+        <footer className="poura-foot"><b className="poura-ml">{BRAND_ML}</b> • {BRAND_EN} • Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</footer>
     </div>;
 }

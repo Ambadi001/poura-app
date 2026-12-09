@@ -160,3 +160,14 @@ body { background: #f5f7fb; }
 .poura-herologo { display: block; width: fit-content; max-width: 100%; background: #fff; border-radius: 18px; padding: 12px 18px; margin-bottom: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .poura-herologo img { display: block; height: 64px; width: auto; max-width: 100%; }
 @media (min-width: 768px) { .poura-herologo img { height: 88px; } }
+
+/* brand: Malayalam lockup */
+.poura-ml { font-family: 'Noto Sans Malayalam', 'Nirmala UI', system-ui, sans-serif !important; letter-spacing: 0 !important; font-weight: 700; }
+.poura-brand .poura-ml { font-size: 14.5px; line-height: 1.25; }
+.poura-lockup { display: flex; align-items: center; gap: 12px; }
+.poura-lockup img { height: 46px; width: 46px; object-fit: contain; }
+.poura-lockup span { display: flex; flex-direction: column; }
+.poura-lockup b { font-size: 20px; line-height: 1.25; color: #0f172a; }
+.poura-lockup small { font-size: 12px; letter-spacing: 1.2px; color: #0d9488; font-weight: 600; text-transform: none; margin-top: 2px; }
+@media (min-width: 768px) { .poura-lockup b { font-size: 24px; } }
+.poura-foot .poura-ml { color: #cfe9ef; }

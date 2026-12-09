@@ -33,7 +33,7 @@ function istStamp(d: Date = new Date()): string {
         hour12: true,
     }).formatToParts(d);
     const g = (t: string) => (parts.find((p) => p.type === t) || {}).value || '';
-    return `${Number(g('day'))} ${g('month')}, ${g('hour')}:${g('minute')} ${g('dayPeriod').toUpperCase()}`;
+    return `${Number(g('day'))} ${g('month')}, ${Number(g('hour'))}:${g('minute')} ${g('dayPeriod').toUpperCase()}`;
 }
 
 async function readDoc(): Promise<{ doc: Doc; etag?: string }> {

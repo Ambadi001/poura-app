@@ -8,7 +8,7 @@ const BRAND_TAG = 'Ente Naadu, Ente App';
 
 type Status = 'pending' | 'fixed';
 type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string; photo?: string };
-type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'dash';
+type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'svcdash' | 'dash';
 type Reward = { cost: number; title: string; where: string; icon: string };
 type SvcStatus = 'new' | 'assigned' | 'completed';
 type SvcReq = { token: string; provider: string; trade: string; note: string; loc: string; when: string; status: SvcStatus; time: string };
@@ -269,7 +269,7 @@ export function App() {
 
     // Staff open the Dashboard on other phones, so refresh it while it is open.
     useEffect(() => {
-        if (tab !== 'dash' || !admin) return;
+        if ((tab !== 'dash' && tab !== 'svcdash') || !admin) return;
         pull();
         const id = window.setInterval(() => { pull(); }, 12000);
         return () => window.clearInterval(id);
@@ -283,6 +283,7 @@ export function App() {
     const [token, setToken] = useState<string | null>(null);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'pending' | 'fixed'>('all');
+    const [svcFilter, setSvcFilter] = useState<'all' | 'open' | 'done'>('all');
     const [tracked, setTracked] = useState<Report | null | undefined>(undefined);
     const [toast, setToast] = useState('');
 
@@ -292,11 +293,13 @@ export function App() {
     const rate = total ? Math.round((fixed / total) * 100) : 0;
     const svcDone = requests.filter((r) => r.status === 'completed');
     const feesTotal = svcDone.length * FEE_PER_JOB;
-    const providerFees = PROVIDERS.map((p) => {
+    const svcOpen = requests.filter((r) => r.status !== 'completed').length;
+    const providerStats = PROVIDERS.map((p) => {
         const key = p.name + ' - ' + p.trade;
-        const done = svcDone.filter((r) => r.provider === key).length;
-        return { key, done, fee: done * FEE_PER_JOB };
-    }).filter((x) => x.done > 0);
+        const mine = requests.filter((r) => r.provider === key);
+        const done = mine.filter((r) => r.status === 'completed').length;
+        return { key, received: mine.length, done, open: mine.length - done, fee: done * FEE_PER_JOB };
+    }).filter((x) => x.received > 0).sort((a, b) => b.open - a.open || b.received - a.received);
 
     const go = (t: Tab) => { setTab(t); setToast(''); window.scrollTo(0, 0); };
 
@@ -453,6 +456,18 @@ export function App() {
 
     const list = reports.map((r) => <Item key={r.token} r={r} />);
     const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} />);
+    const shownJobs = requests
+        .filter((r) => svcFilter === 'all' || (svcFilter === 'open' ? r.status !== 'completed' : r.status === 'completed'))
+        .map((r) => <div className="poura-item" key={r.token} style={{ borderLeft: `3px solid ${r.status === 'completed' ? '#10b981' : r.status === 'assigned' ? '#0ea5e9' : '#f59e0b'}` }}>
+            <div className="poura-item-ic"><Icon name="services" /></div>
+            <div className="poura-item-body">
+                <div className="poura-item-top"><b>{r.provider}</b><span className="poura-token">{r.token}</span></div>
+                <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.when} - {r.time}</div>
+                <div className="poura-item-desc">{r.note}</div>
+                <span className={`poura-tag ${r.status === 'completed' ? 'done' : 'wait'}`}><Icon name={r.status === 'completed' ? 'check' : 'clock'} size={12} />{r.status === 'completed' ? 'COMPLETED' : r.status === 'assigned' ? 'ASSIGNED' : 'NEW'}</span>
+                {r.status !== 'completed' && <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 9, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => moveService(r)}>{r.status === 'new' ? 'Assign Cheyya' : 'Complete Aakku'}</button>}
+            </div>
+        </div>);
     const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['services', 'Services'], ['dash', admin ? 'Dashboard' : 'Admin']];
 
     return <div className="poura">
@@ -462,7 +477,7 @@ export function App() {
                     <Brand tone="dark" sub="Attingal Municipality" />
                 </div>
                 <nav className="poura-nav" role="tablist">
-                    {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
+                    {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t || (t === 'services' && tab === 'svcdash')} className={tab === t || (t === 'services' && tab === 'svcdash') ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
                 </nav>
                 <div className="poura-pts" onClick={() => go('rewards')}><Icon name="coin" size={16} />{points}<small>coins</small></div>
             </div>
@@ -613,6 +628,13 @@ export function App() {
             </>}
 
             {tab === 'services' && <>
+                <section className="poura-panel" style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between', marginBottom: 14 }}>
+                    <div>
+                        <h2 className="poura-h" style={{ fontSize: 16, marginBottom: 2 }}>Service Dashboard</h2>
+                        <p className="poura-sub" style={{ margin: 0 }}>Provider jobs, fees - municipality complaints alla.</p>
+                    </div>
+                    <button type="button" className="poura-btn primary" style={{ flex: '0 0 auto', minHeight: 38, padding: '8px 14px', fontSize: 13 }} onClick={() => go('svcdash')}>Open</button>
+                </section>
                 <section role="region" aria-label="Emergency services" style={{ background: '#fef2f2', border: '2px solid #dc2626', borderRadius: 16, padding: 10, marginBottom: 14 }}>
                     <h2 className="poura-h" style={{ color: '#b91c1c', marginTop: 0, marginBottom: 8, fontSize: 16 }}>Emergency Services</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
@@ -656,6 +678,59 @@ export function App() {
                 </section>}
             </>}
 
+            {tab === 'svcdash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
+                <h2 className="poura-h">Service Dashboard - Admin Login</h2>
+                <p className="poura-sub">Local provider jobs. Municipality complaints alla.</p>
+                <input className="poura-field" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') adminLogin(); }} placeholder="Admin email" autoComplete="off" />
+                {adminErr && <p role="alert" style={{ color: '#b91c1c', marginTop: 8 }}>{adminErr}</p>}
+                <button type="button" className="poura-btn primary wide" onClick={adminLogin}><Icon name="services" size={18} />Sign in</button>
+                <button type="button" onClick={() => go('services')} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Back to Services</button>
+            </section>}
+
+            {tab === 'svcdash' && admin && <>
+                <section className="poura-dash">
+                    <div className="poura-dash-h">
+                        <span className="poura-badge dark"><Icon name="services" size={14} />Service Dashboard - Demo</span>
+                        <button type="button" className="poura-signout" onClick={adminLogout}>Sign out</button>
+                    </div>
+                    <h2>Service Dashboard</h2>
+                    <p className="poura-dash-sub">Local provider jobs (plumber, electrician, carpenter). Civic complaints are in the Municipality Dashboard.</p>
+                    <p className="poura-sync" role="status">
+                        {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
+                        {sync === 'loading' && 'Server ninnu jobs load aakunnu...'}
+                        {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
+                        <button type="button" className="poura-sync-btn" onClick={() => { pull(); }}>Refresh</button>
+                    </p>
+                    <div className="poura-kpis">
+                        <div><span>Requests</span><b>{requests.length}</b></div>
+                        <div className="warn"><span>Open</span><b>{svcOpen}</b></div>
+                        <div className="ok"><span>Completed</span><b>{svcDone.length}</b></div>
+                        <div><span>Fees (demo)</span><b>Rs {feesTotal}</b></div>
+                    </div>
+                    <div className="poura-bar big"><i style={{ width: `${requests.length ? Math.round((svcDone.length / requests.length) * 100) : 0}%` }} /></div>
+                </section>
+                <div className="poura-cols">
+                    <section className="poura-panel">
+                        <h2 className="poura-h">Job Requests</h2>
+                        <div className="poura-chips" role="tablist" aria-label="Filter jobs">
+                            {([['all', 'Ellam'], ['open', 'Open'], ['done', 'Completed']] as [string, string][]).map(([k, l]) =>
+                                <button key={k} type="button" role="tab" aria-selected={svcFilter === k} className={svcFilter === k ? 'on' : ''} onClick={() => setSvcFilter(k as 'all' | 'open' | 'done')}>{l} {k === 'all' ? requests.length : k === 'open' ? svcOpen : svcDone.length}</button>)}
+                        </div>
+                        {shownJobs.length ? shownJobs : <p className="poura-sub">Ee filter il job illa.</p>}
+                        {toast && <div className="poura-toast" role="status">{toast}</div>}
+                    </section>
+                    <section className="poura-panel">
+                        <h2 className="poura-h">Providers</h2>
+                        <p className="poura-sub">Received, completed, open and fees owed. Demo figure: Rs {FEE_PER_JOB} per completed job.</p>
+                        {providerStats.length ? providerStats.map((p) => <div className="poura-leader" key={p.key} style={{ alignItems: 'flex-start' }}>
+                            <span style={{ flex: 1 }}><b>{p.key}</b><br /><small style={{ color: '#64748b' }}>{p.received} received - {p.done} completed - {p.open} open</small></span>
+                            <b style={{ color: p.open > 0 ? '#b45309' : '#0f766e' }}>Rs {p.fee}</b>
+                        </div>) : <p className="poura-sub">Ithu vare provider job illa.</p>}
+                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Total fees (demo)</b></span><b>Rs {feesTotal}</b></div>
+                    </section>
+                </div>
+            </>}
+
             {tab === 'dash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
                 <h2 className="poura-h">Admin Login</h2>
                 <input className="poura-field" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') adminLogin(); }} placeholder="Admin email" autoComplete="off" />
@@ -666,11 +741,11 @@ export function App() {
             {tab === 'dash' && admin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
-                        <span className="poura-badge dark"><Icon name="dash" size={14} />Official View - Demo</span>
+                        <span className="poura-badge dark"><Icon name="dash" size={14} />Civic Complaints - Demo</span>
                         <button type="button" className="poura-signout" onClick={adminLogout}>Sign out</button>
                     </div>
                     <h2>Municipality Dashboard</h2>
-                    <p className="poura-dash-sub">Attingal Municipality • complaint queue</p>
+                    <p className="poura-dash-sub">Attingal Municipality - civic complaints (road, light, waste, water). Service jobs are in the Service Dashboard.</p>
                     <p className="poura-sync" role="status">
                         {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
                         {sync === 'loading' && 'Server ninnu reports load aakunnu...'}
@@ -700,34 +775,6 @@ export function App() {
                         <h2 className="poura-h">Top Citizens - POURA Heroes</h2>
                         {[['1', 'Anu - GPTC Attingal', '340'], ['2', 'Adithyan - Kacheri Jn', '280'], ['3', 'Meera - Moonnumukku', '210']].map(([n, name, p]) =>
                             <div className="poura-leader" key={n}><span className={`poura-rank r${n}`}>{n}</span><span>{name}</span><b>{p} coins</b></div>)}
-                    </section>
-                </div>
-                <div className="poura-cols">
-                    <section className="poura-panel">
-                        <h2 className="poura-h">Service Requests</h2>
-                        <p className="poura-sub">Local provider requests - complaints il ninnu separate.</p>
-                        <div className="poura-kpis">
-                            <div><span>Requests</span><b>{requests.length}</b></div>
-                            <div className="warn"><span>Open</span><b>{requests.filter((r) => r.status !== 'completed').length}</b></div>
-                            <div className="ok"><span>Completed</span><b>{svcDone.length}</b></div>
-                            <div><span>Fees (demo)</span><b>Rs {feesTotal}</b></div>
-                        </div>
-                        {requests.length ? requests.map((r) => <div className="poura-item" key={r.token} style={{ borderLeft: `3px solid ${r.status === 'completed' ? '#10b981' : r.status === 'assigned' ? '#0ea5e9' : '#f59e0b'}` }}>
-                            <div className="poura-item-ic"><Icon name="services" /></div>
-                            <div className="poura-item-body">
-                                <div className="poura-item-top"><b>{r.provider}</b><span className="poura-token">{r.token}</span></div>
-                                <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.when} - {r.time}</div>
-                                <div className="poura-item-desc">{r.note}</div>
-                                <span className={`poura-tag ${r.status === 'completed' ? 'done' : 'wait'}`}><Icon name={r.status === 'completed' ? 'check' : 'clock'} size={12} />{r.status === 'completed' ? 'COMPLETED' : r.status === 'assigned' ? 'ASSIGNED' : 'NEW'}</span>
-                                {r.status !== 'completed' && <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 9, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => moveService(r)}>{r.status === 'new' ? 'Assign Cheyya' : 'Complete Aakku'}</button>}
-                            </div>
-                        </div>) : <p className="poura-sub">Ithu vare service request illa.</p>}
-                    </section>
-                    <section className="poura-panel">
-                        <h2 className="poura-h">Provider Fees</h2>
-                        <p className="poura-sub">Demo figure: oru completed job num Rs {FEE_PER_JOB} platform fee.</p>
-                        {providerFees.length ? providerFees.map((p) => <div className="poura-leader" key={p.key}><span>{p.key}</span><b>{p.done} job{p.done > 1 ? 's' : ''} - Rs {p.fee}</b></div>) : <p className="poura-sub">Completed job onnum illa.</p>}
-                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Total fees (demo)</b></span><b>Rs {feesTotal}</b></div>
                     </section>
                 </div>
             </>}

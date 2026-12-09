@@ -747,7 +747,7 @@ export function App() {
                     <section className="poura-panel">
                         <h2 className="poura-h">Job Requests</h2>
                         <div className="poura-chips" role="tablist" aria-label="Filter jobs">
-                            {([['all', 'Ellam'], ['open', 'Open'], ['done', 'Completed']] as [string, string][]).map(([k, l]) =>
+                            {([['all', 'Total'], ['open', 'Open'], ['done', 'Completed']] as [string, string][]).map(([k, l]) =>
                                 <button key={k} type="button" role="tab" aria-selected={svcFilter === k} className={svcFilter === k ? 'on' : ''} onClick={() => setSvcFilter(k as 'all' | 'open' | 'done')}>{l} {k === 'all' ? requests.length : k === 'open' ? svcOpen : svcDone.length}</button>)}
                         </div>
                         {shownJobs.length ? shownJobs : <p className="poura-sub">Ee filter il job illa.</p>}

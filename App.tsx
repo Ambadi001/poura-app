@@ -19,8 +19,6 @@ const REWARDS: Reward[] = [
 ];
 
 type Provider = { name: string; trade: string; area: string; phone: string; hours: string };
-// The old per-job price, kept only to show a provider what the subscription replaces.
-const FEE_PER_JOB = 20;
 // Subscription (demo): 14 days free, then Rs 199 a month for unlimited jobs.
 const SUB_TRIAL_DAYS = 14;
 const SUB_PRICE = 199;
@@ -362,7 +360,6 @@ export function App() {
             state,
             daysLeft: Math.max(0, Math.ceil((trialEnds - now) / 86400000)),
             paidTill: paidTill ? new Date(paidTill) : null,
-            worth: done * FEE_PER_JOB,
         };
     }).filter((x) => x.received > 0).sort((a, b) => b.open - a.open || b.received - a.received);
     const trialCount = providerStats.filter((p) => p.state === 'trial').length;
@@ -840,11 +837,10 @@ export function App() {
                                 </span>
                                 <br /><small style={{ color: '#64748b' }}>{p.received} received - {p.done} completed - {p.open} open</small>
                             </div>
-                            {p.state === 'trial' && <small style={{ flex: '1 1 100%', color: '#0f766e' }}>
-                                {p.done > 0
-                                    ? `${jobsWord(p.received)} received, ${p.done} completed. At Rs ${FEE_PER_JOB} a job that would have been Rs ${p.worth}.`
-                                    : `${jobsWord(p.received)} received so far. Subscription il job limit illa.`}
-                            </small>}
+                            {/* The value line never depends on volume: the price does not move with the jobs. */}
+                            <small style={{ flex: '1 1 100%', color: '#0f766e' }}>
+                                {`${jobsWord(p.received)} received, ${p.done} completed. Rs ${SUB_PRICE} a month, unlimited jobs, no per-job cut.`}
+                            </small>
                             {/* Every row can pay: a trial provider can start the plan early, which is the
                                 only way to reach the payment sheet inside a 14 day trial. */}
                             <div style={{ flex: '1 1 100%' }}>

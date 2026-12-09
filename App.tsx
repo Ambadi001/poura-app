@@ -10,6 +10,8 @@ type Status = 'pending' | 'fixed';
 type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string; photo?: string };
 type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'dash';
 type Reward = { cost: number; title: string; where: string; icon: string };
+type SvcStatus = 'new' | 'assigned' | 'completed';
+type SvcReq = { token: string; provider: string; trade: string; note: string; loc: string; when: string; status: SvcStatus; time: string };
 const REWARDS: Reward[] = [
     { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile local chaya kada', icon: 'cup' },
     { cost: 100, title: 'Oru Porotta + Beef FREE', where: 'Partner hotel, Attingal', icon: 'food' },
@@ -17,6 +19,9 @@ const REWARDS: Reward[] = [
 ];
 
 type Provider = { name: string; trade: string; area: string; phone: string; hours: string };
+// Demo money figure: the platform fee carried by one completed service job.
+const FEE_PER_JOB = 20;
+const WHEN_OPTS = ['Ippo thanne', 'Inn vaikittu', 'Naale ravile', 'Naale vaikittu'];
 const PROVIDERS: Provider[] = [
     { name: 'Manu', trade: 'Plumber', area: 'Attingal', phone: '90000 00101', hours: '8 AM - 7 PM' },
     { name: 'Rajesh', trade: 'Electrician', area: 'Kacheri Jn', phone: '90000 00102', hours: '8 AM - 8 PM' },
@@ -63,6 +68,12 @@ function readCache(): Report[] {
     return c && Array.isArray(c.reports) ? c.reports.filter((r) => r && typeof r.token === 'string') : [];
 }
 function writeCache(reports: Report[]) { writeJSON(CACHE, { reports }); }
+const CACHE_REQ = 'poura-cache-req-v1';
+function readReqCache(): SvcReq[] {
+    const c = readJSON<{ requests?: SvcReq[] }>(CACHE_REQ);
+    return c && Array.isArray(c.requests) ? c.requests.filter((r) => r && typeof r.token === 'string') : [];
+}
+function writeReqCache(requests: SvcReq[]) { writeJSON(CACHE_REQ, { requests }); }
 // The demo complaints always stay in the list, newest first, without duplicates.
 function withDemo(mine: Report[]): Report[] {
     const have = new Set(mine.map((r) => r.token));
@@ -217,6 +228,7 @@ export function App() {
     }
     const [tab, setTab] = useState<Tab>('home');
     const [reports, setReports] = useState<Report[]>(() => withDemo(readCache()));
+    const [requests, setRequests] = useState<SvcReq[]>(() => readReqCache());
     const [points, setPoints] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.points === 'number' ? c.points : 0; });
     const [myReports, setMyReports] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.myReports === 'number' ? c.myReports : 0; });
     const [code, setCode] = useState('');
@@ -238,6 +250,9 @@ export function App() {
             localRef.current = mine;
             setReports(withDemo([...list, ...mine]));
             writeCache([...list, ...mine]);
+            const reqs: SvcReq[] = Array.isArray(j.requests) ? j.requests.filter((x: SvcReq) => x && typeof x.token === 'string') : [];
+            setRequests(reqs);
+            writeReqCache(reqs);
             setSync('live');
             setSyncedAt(clock());
             return true;
@@ -275,6 +290,13 @@ export function App() {
     const fixed = HIST_FIXED + reports.filter((r) => r.status === 'fixed').length;
     const pending = total - fixed;
     const rate = total ? Math.round((fixed / total) * 100) : 0;
+    const svcDone = requests.filter((r) => r.status === 'completed');
+    const feesTotal = svcDone.length * FEE_PER_JOB;
+    const providerFees = PROVIDERS.map((p) => {
+        const key = p.name + ' - ' + p.trade;
+        const done = svcDone.filter((r) => r.provider === key).length;
+        return { key, done, fee: done * FEE_PER_JOB };
+    }).filter((x) => x.done > 0);
 
     const go = (t: Tab) => { setTab(t); setToast(''); window.scrollTo(0, 0); };
 
@@ -341,6 +363,61 @@ export function App() {
             writeCache(readCache().map((r) => (r.token === p.token ? { ...r, status: 'fixed' as Status } : r)));
         } catch { /* stays fixed on this phone only */ }
     }
+    const [svcProvider, setSvcProvider] = useState<Provider | null>(null);
+    const [svcNote, setSvcNote] = useState('');
+    const [svcLoc, setSvcLoc] = useState(LOCS[0]);
+    const [svcWhen, setSvcWhen] = useState(WHEN_OPTS[0]);
+    const [svcRef, setSvcRef] = useState('');
+    const [svcBusy, setSvcBusy] = useState(false);
+
+    async function sendService() {
+        if (!svcProvider || svcBusy) return;
+        if (!svcNote.trim()) { setToast('Problem onnu ezhuthu, appo provider ne route cheyyaam.'); return; }
+        setSvcBusy(true);
+        try {
+            const r = await fetch('/api/reports', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                    kind: 'service',
+                    provider: svcProvider.name + ' - ' + svcProvider.trade,
+                    trade: svcProvider.trade,
+                    note: svcNote.trim(),
+                    loc: svcLoc,
+                    when: svcWhen,
+                }),
+            });
+            const j = await r.json().catch(() => null);
+            if (!r.ok || !j || !j.request) throw new Error('fail');
+            const rec = j.request as SvcReq;
+            setRequests((prev) => [rec, ...prev.filter((x) => x.token !== rec.token)]);
+            writeReqCache([rec, ...readReqCache().filter((x) => x.token !== rec.token)]);
+            setSvcRef(rec.token);
+            setSvcNote('');
+            setToast(`Request poyi! Reference ${rec.token}.`);
+        } catch {
+            setToast('Server ilekku pokunnilla. Onnu kazhinju try cheyya.');
+        } finally {
+            setSvcBusy(false);
+        }
+    }
+
+    async function moveService(r: SvcReq) {
+        if (r.status === 'completed') return;
+        const next: SvcStatus = r.status === 'new' ? 'assigned' : 'completed';
+        setRequests((prev) => prev.map((x) => (x.token === r.token ? { ...x, status: next } : x)));
+        writeReqCache(readReqCache().map((x) => (x.token === r.token ? { ...x, status: next } : x)));
+        try {
+            await fetch('/api/reports', {
+                method: 'PATCH',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ kind: 'service', token: r.token, status: next }),
+            });
+        } catch {
+            /* stays moved on this phone only */
+        }
+    }
+
     function redeem(r: Reward) {
         if (points < r.cost) return;
         const c = 'POURA-' + (4200 + Math.floor(Math.random() * 800));
@@ -552,12 +629,31 @@ export function App() {
                         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
                             <b style={{ fontSize: 14 }}>{p.name} - {p.trade}</b>
                             <small style={{ fontSize: 11.5, color: '#64748b' }}>{p.area} - {p.hours}</small>
-                            <small style={{ fontSize: 12, color: '#b45309', fontWeight: 700 }}>{p.phone}</small>
+                            <small style={{ fontSize: 12, color: '#b45309', fontWeight: 700 }}>{p.phone} <span style={{ fontSize: 10, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '1px 6px' }}>demo</span></small>
                         </span>
-                        <span style={{ flex: '0 0 auto', fontSize: 11, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '3px 9px' }}>Demo number</span>
+                        <button type="button" className="poura-btn primary" style={{ flex: '0 0 auto', minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => { setSvcProvider(p); setSvcRef(''); setSvcNote(''); setToast(''); }}>Request Cheyya</button>
                     </div>)}
                 </div>
                 <p className="poura-note">Attingal il ulla local service providers. Contact details demo data aanu.</p>
+
+                {svcProvider && <section className="poura-panel" style={{ marginTop: 14 }}>
+                    <h2 className="poura-h">Service Request</h2>
+                    <p className="poura-sub">{svcProvider.name} - {svcProvider.trade} ({svcProvider.phone})</p>
+                    <label className="poura-label" htmlFor="svc-note"><span>1</span>Entha problem?</label>
+                    <textarea id="svc-note" className="poura-field" rows={3} value={svcNote} onChange={(e) => setSvcNote(e.target.value)} placeholder="Eg: Kitchen il pipe leak, ippo vellam ozhukunnu" />
+                    <label className="poura-label" htmlFor="svc-loc"><span>2</span>Location</label>
+                    <select id="svc-loc" className="poura-field" value={svcLoc} onChange={(e) => setSvcLoc(e.target.value)}>
+                        {LOCS.map((l) => <option key={l}>{l}</option>)}
+                    </select>
+                    <label className="poura-label" htmlFor="svc-when"><span>3</span>Eppo venam?</label>
+                    <select id="svc-when" className="poura-field" value={svcWhen} onChange={(e) => setSvcWhen(e.target.value)}>
+                        {WHEN_OPTS.map((w) => <option key={w}>{w}</option>)}
+                    </select>
+                    <button type="button" className="poura-btn primary wide" onClick={sendService} disabled={svcBusy}>{svcBusy ? 'Pokunnu...' : 'Request Submit Cheyya'}</button>
+                    <button type="button" className="poura-btn ghost wide" onClick={() => { setSvcProvider(null); setSvcRef(''); }}>Cancel</button>
+                    {svcRef && <div className="poura-toast" role="status">Request poyi! Reference {svcRef}. Municipality ninnu provider ne route cheyyum.</div>}
+                    <p className="poura-note">Request Municipality dashboard il varum, avar provider ne route cheyyum.</p>
+                </section>}
             </>}
 
             {tab === 'dash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
@@ -604,6 +700,34 @@ export function App() {
                         <h2 className="poura-h">Top Citizens - POURA Heroes</h2>
                         {[['1', 'Anu - GPTC Attingal', '340'], ['2', 'Adithyan - Kacheri Jn', '280'], ['3', 'Meera - Moonnumukku', '210']].map(([n, name, p]) =>
                             <div className="poura-leader" key={n}><span className={`poura-rank r${n}`}>{n}</span><span>{name}</span><b>{p} coins</b></div>)}
+                    </section>
+                </div>
+                <div className="poura-cols">
+                    <section className="poura-panel">
+                        <h2 className="poura-h">Service Requests</h2>
+                        <p className="poura-sub">Local provider requests - complaints il ninnu separate.</p>
+                        <div className="poura-kpis">
+                            <div><span>Requests</span><b>{requests.length}</b></div>
+                            <div className="warn"><span>Open</span><b>{requests.filter((r) => r.status !== 'completed').length}</b></div>
+                            <div className="ok"><span>Completed</span><b>{svcDone.length}</b></div>
+                            <div><span>Fees (demo)</span><b>Rs {feesTotal}</b></div>
+                        </div>
+                        {requests.length ? requests.map((r) => <div className="poura-item" key={r.token} style={{ borderLeft: `3px solid ${r.status === 'completed' ? '#10b981' : r.status === 'assigned' ? '#0ea5e9' : '#f59e0b'}` }}>
+                            <div className="poura-item-ic"><Icon name="services" /></div>
+                            <div className="poura-item-body">
+                                <div className="poura-item-top"><b>{r.provider}</b><span className="poura-token">{r.token}</span></div>
+                                <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.when} - {r.time}</div>
+                                <div className="poura-item-desc">{r.note}</div>
+                                <span className={`poura-tag ${r.status === 'completed' ? 'done' : 'wait'}`}><Icon name={r.status === 'completed' ? 'check' : 'clock'} size={12} />{r.status === 'completed' ? 'COMPLETED' : r.status === 'assigned' ? 'ASSIGNED' : 'NEW'}</span>
+                                {r.status !== 'completed' && <button type="button" className="poura-btn primary" style={{ marginTop: 8, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => moveService(r)}>{r.status === 'new' ? 'Assign Cheyya' : 'Complete Aakku'}</button>}
+                            </div>
+                        </div>) : <p className="poura-sub">Ithu vare service request illa.</p>}
+                    </section>
+                    <section className="poura-panel">
+                        <h2 className="poura-h">Provider Fees</h2>
+                        <p className="poura-sub">Demo figure: oru completed job num Rs {FEE_PER_JOB} platform fee.</p>
+                        {providerFees.length ? providerFees.map((p) => <div className="poura-leader" key={p.key}><span>{p.key}</span><b>{p.done} job{p.done > 1 ? 's' : ''} - Rs {p.fee}</b></div>) : <p className="poura-sub">Completed job onnum illa.</p>}
+                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Total fees (demo)</b></span><b>Rs {feesTotal}</b></div>
                     </section>
                 </div>
             </>}

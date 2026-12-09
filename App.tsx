@@ -28,14 +28,14 @@ const SUB_PERIOD_DAYS = 30;
 const DEMO_UPI = 'poura-demo@demoupi';
 const WHEN_OPTS = ['Ippo thanne', 'Inn vaikittu', 'Naale ravile', 'Naale vaikittu'];
 const PROVIDERS: Provider[] = [
-    { name: 'Manu', trade: 'Plumber', area: 'Attingal', phone: '90000 00101', hours: '8 AM - 7 PM' },
-    { name: 'Rajesh', trade: 'Electrician', area: 'Kacheri Jn', phone: '90000 00102', hours: '8 AM - 8 PM' },
-    { name: 'Suresh', trade: 'Carpenter', area: 'Moonnumukku', phone: '90000 00103', hours: '9 AM - 6 PM' },
-    { name: 'Biju', trade: 'Mason', area: 'Alamcode', phone: '90000 00104', hours: '8 AM - 5 PM' },
-    { name: 'Anil', trade: 'Painter', area: 'Chirayinkeezhu Road', phone: '90000 00105', hours: '8 AM - 6 PM' },
-    { name: 'Shaji', trade: 'AC and Fridge Repair', area: 'Attingal Bus Stand', phone: '90000 00106', hours: '9 AM - 7 PM' },
-    { name: 'Vinod', trade: 'Auto Mechanic', area: 'Kacheri Jn', phone: '90000 00107', hours: '8 AM - 7 PM' },
-    { name: 'Lekha', trade: 'Home Nurse', area: 'Attingal', phone: '90000 00108', hours: '24 hours' },
+    { name: 'Manu', trade: 'Plumber', area: 'Attingal', phone: '00000 00001', hours: '8 AM - 7 PM' },
+    { name: 'Rajesh', trade: 'Electrician', area: 'Kacheri Jn', phone: '00000 00002', hours: '8 AM - 8 PM' },
+    { name: 'Suresh', trade: 'Carpenter', area: 'Moonnumukku', phone: '00000 00003', hours: '9 AM - 6 PM' },
+    { name: 'Biju', trade: 'Mason', area: 'Alamcode', phone: '00000 00004', hours: '8 AM - 5 PM' },
+    { name: 'Anil', trade: 'Painter', area: 'Chirayinkeezhu Road', phone: '00000 00005', hours: '8 AM - 6 PM' },
+    { name: 'Shaji', trade: 'AC and Fridge Repair', area: 'Attingal Bus Stand', phone: '00000 00006', hours: '9 AM - 7 PM' },
+    { name: 'Vinod', trade: 'Auto Mechanic', area: 'Kacheri Jn', phone: '00000 00007', hours: '8 AM - 7 PM' },
+    { name: 'Lekha', trade: 'Home Nurse', area: 'Attingal', phone: '00000 00008', hours: '24 hours' },
 ];
 
 const EMERGENCY = [
@@ -226,45 +226,87 @@ const STEPS: [string, string, string][] = [
     ['03', 'Municipality fix cheyyum', 'Dashboard il complaint kaanum. Status live aayi track cheyyam, report cheythal POURA Coins kittum.'],
 ];
 
-// Two separate gates, two separate lists. Adding someone to the municipality list
-// never gives them the service side.
-const MUNI_ADMINS = ['ambadis7797@gmail.com']; // Municipality Dashboard (civic complaints)
-// Services owner list. ambadis7797 is a temporary fallback: it comes off once he confirms
-// he can sign in with ambadis7891.
-const SERVICE_ADMINS = ['ambadis7891@gmail.com', 'ambadis7797@gmail.com'];
+// Two separate gates, two separate lists, and the server is the one that enforces them.
+// The allow-lists live in api/reports.ts. This file only shows the login box and keeps
+// the token the server hands back; every read and every change is checked there, so a
+// browser that hides a tab does not hide the data.
+type Session = { email: string; token: string };
+const MUNI_KEY = 'poura-muni-admin';
+const SVC_KEY = 'poura-svc-admin';
+function readSession(key: string): Session | null {
+    try {
+        const raw = sessionStorage.getItem(key);
+        if (!raw) return null;
+        const s = JSON.parse(raw) as Session;
+        return s && typeof s.token === 'string' && s.token && typeof s.email === 'string' ? s : null;
+    } catch { return null; }
+}
+function writeSession(key: string, s: Session | null) {
+    try { if (s) sessionStorage.setItem(key, JSON.stringify(s)); else sessionStorage.removeItem(key); } catch { /* storage blocked */ }
+}
 // Reports that came in before this list, so the totals keep the app's history.
 const HIST_TOTAL = 124;
 const HIST_FIXED = 82;
 
 export function App() {
     // Municipality session and services session are separate: one login never opens the other.
-    const [muniAdmin, setMuniAdmin] = useState<boolean>(() => { try { return MUNI_ADMINS.indexOf(sessionStorage.getItem('poura-muni-admin') || '') >= 0; } catch { return false; } });
+    const [muniSess, setMuniSess] = useState<Session | null>(() => readSession(MUNI_KEY));
+    const muniAdmin = !!muniSess;
     const [muniEmail, setMuniEmail] = useState('');
     const [muniErr, setMuniErr] = useState('');
-    function muniLogin() {
+    async function muniLogin() {
         const who = muniEmail.trim().toLowerCase();
-        if (MUNI_ADMINS.indexOf(who) >= 0) {
-            try { sessionStorage.setItem('poura-muni-admin', who); } catch { /* ignore */ }
-            setMuniAdmin(true); setMuniErr(''); setMuniEmail('');
-        } else { setMuniErr('Ee email ku municipality access illa.'); }
+        setMuniErr('');
+        try {
+            const r = await fetch('/api/reports', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ kind: 'login', scope: 'muni', email: who }),
+            });
+            const j = await r.json().catch(() => null);
+            if (r.ok && j && typeof j.token === 'string') {
+                const s: Session = { email: who, token: j.token };
+                setMuniSess(s); writeSession(MUNI_KEY, s); setMuniEmail(''); setSync('loading');
+                pull('muni', s);
+                return;
+            }
+            setMuniErr(r.status === 403 ? 'Ee email ku municipality access illa.' : 'Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+        } catch {
+            setMuniErr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+        }
     }
     function muniLogout() {
-        try { sessionStorage.removeItem('poura-muni-admin'); } catch { /* ignore */ }
-        setMuniAdmin(false); setTab('home');
+        writeSession(MUNI_KEY, null);
+        setMuniSess(null); setTab('home');
     }
-    const [svcAdmin, setSvcAdmin] = useState<boolean>(() => { try { return SERVICE_ADMINS.indexOf(sessionStorage.getItem('poura-svc-admin') || '') >= 0; } catch { return false; } });
+    const [svcSess, setSvcSess] = useState<Session | null>(() => readSession(SVC_KEY));
+    const svcAdmin = !!svcSess;
     const [svcEmail, setSvcEmail] = useState('');
     const [svcErr, setSvcErr] = useState('');
-    function svcLogin() {
+    async function svcLogin() {
         const who = svcEmail.trim().toLowerCase();
-        if (SERVICE_ADMINS.indexOf(who) >= 0) {
-            try { sessionStorage.setItem('poura-svc-admin', who); } catch { /* ignore */ }
-            setSvcAdmin(true); setSvcErr(''); setSvcEmail('');
-        } else { setSvcErr('Ee email ku services access illa.'); }
+        setSvcErr('');
+        try {
+            const r = await fetch('/api/reports', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ kind: 'login', scope: 'svc', email: who }),
+            });
+            const j = await r.json().catch(() => null);
+            if (r.ok && j && typeof j.token === 'string') {
+                const s: Session = { email: who, token: j.token };
+                setSvcSess(s); writeSession(SVC_KEY, s); setSvcEmail(''); setSync('loading');
+                pull('svc', s);
+                return;
+            }
+            setSvcErr(r.status === 403 ? 'Ee email ku services access illa.' : 'Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+        } catch {
+            setSvcErr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+        }
     }
     function svcLogout() {
-        try { sessionStorage.removeItem('poura-svc-admin'); } catch { /* ignore */ }
-        setSvcAdmin(false); setTab('services');
+        writeSession(SVC_KEY, null);
+        setSvcSess(null); setTab('services');
     }
     const [tab, setTab] = useState<Tab>('home');
     const [reports, setReports] = useState<Report[]>(() => withDemo(readCache()));
@@ -279,27 +321,40 @@ export function App() {
 
     useEffect(() => { writeJSON(COINS, { points, myReports }); }, [points, myReports]);
 
-    // Pull the shared list from the server. If it fails we keep showing the last known list.
-    const pull = useCallback(async () => {
+    // Pull this dashboard's side of the store. The server decides what a session may see,
+    // so a Municipality session never receives provider jobs and a Services session never
+    // receives civic complaints. If it fails we keep showing the last known list.
+    const pull = useCallback(async (role: 'muni' | 'svc', sess: Session | null) => {
+        if (!sess) { setSync('cached'); return false; }
         try {
-            const r = await fetch('/api/reports', { cache: 'no-store' });
+            const r = await fetch('/api/reports', { cache: 'no-store', headers: { authorization: 'Bearer ' + sess.token } });
+            if (r.status === 401 || r.status === 403) {
+                // The session expired or was revoked: drop it and show the login again.
+                if (role === 'muni') { writeSession(MUNI_KEY, null); setMuniSess(null); }
+                else { writeSession(SVC_KEY, null); setSvcSess(null); }
+                setSync('cached');
+                return false;
+            }
             if (!r.ok) throw new Error('http ' + r.status);
             const j = await r.json();
-            const list: Report[] = Array.isArray(j.reports) ? j.reports.filter((x: Report) => x && typeof x.token === 'string') : [];
-            // Keep anything submitted here that the server has not echoed back yet.
-            const seen = new Set(list.map((x) => x.token));
-            const mine = localRef.current.filter((x) => !seen.has(x.token));
-            localRef.current = mine;
-            setReports(withDemo([...list, ...mine]));
-            writeCache([...list, ...mine]);
-            const reqs: SvcReq[] = Array.isArray(j.requests) ? j.requests.filter((x: SvcReq) => x && typeof x.token === 'string') : [];
-            setRequests(reqs);
-            writeReqCache(reqs);
-            const sv = j.subs && typeof j.subs === 'object' && !Array.isArray(j.subs) ? (j.subs as Subs) : {};
-            const clean: Subs = {};
-            Object.keys(sv).forEach((k) => { if (typeof sv[k] === 'string' && sv[k]) clean[k] = sv[k]; });
-            setSubs(clean);
-            writeSubsCache(clean);
+            if (role === 'muni') {
+                const list: Report[] = Array.isArray(j.reports) ? j.reports.filter((x: Report) => x && typeof x.token === 'string') : [];
+                // Keep anything submitted here that the server has not echoed back yet.
+                const seen = new Set(list.map((x) => x.token));
+                const mine = localRef.current.filter((x) => !seen.has(x.token));
+                localRef.current = mine;
+                setReports(withDemo([...list, ...mine]));
+                writeCache([...list, ...mine]);
+            } else {
+                const reqs: SvcReq[] = Array.isArray(j.requests) ? j.requests.filter((x: SvcReq) => x && typeof x.token === 'string') : [];
+                setRequests(reqs);
+                writeReqCache(reqs);
+                const sv = j.subs && typeof j.subs === 'object' && !Array.isArray(j.subs) ? (j.subs as Subs) : {};
+                const clean: Subs = {};
+                Object.keys(sv).forEach((k) => { if (typeof sv[k] === 'string' && sv[k]) clean[k] = sv[k]; });
+                setSubs(clean);
+                writeSubsCache(clean);
+            }
             setSync('live');
             setSyncedAt(clock());
             return true;
@@ -309,19 +364,25 @@ export function App() {
         }
     }, []);
 
-    useEffect(() => { pull(); }, [pull]);
+    // The citizen side never reads the store: it shows the report it just filed (kept on
+    // this phone) plus the demo rows. Only a signed-in dashboard pulls anything.
+    useEffect(() => {
+        if (muniSess) pull('muni', muniSess);
+        else if (svcSess) pull('svc', svcSess);
+    }, []);
 
     // Warm the photo checker up as soon as the Report tab opens.
     useEffect(() => { if (tab === 'report') loadChecker().catch(() => { /* offline: accept */ }); }, [tab]);
 
     // Staff open the Dashboard on other phones, so refresh it while it is open.
     useEffect(() => {
-        const open = (tab === 'dash' && muniAdmin) || (tab === 'svcdash' && svcAdmin);
-        if (!open) return;
-        pull();
-        const id = window.setInterval(() => { pull(); }, 12000);
+        const role: 'muni' | 'svc' | null = tab === 'dash' && muniAdmin ? 'muni' : tab === 'svcdash' && svcAdmin ? 'svc' : null;
+        if (!role) return;
+        const sess = role === 'muni' ? muniSess : svcSess;
+        pull(role, sess);
+        const id = window.setInterval(() => { pull(role, sess); }, 12000);
         return () => window.clearInterval(id);
-    }, [tab, muniAdmin, svcAdmin, pull]);
+    }, [tab, muniAdmin, svcAdmin, muniSess, svcSess, pull]);
     const [type, setType] = useState(TYPES[0]);
     const [loc, setLoc] = useState(LOCS[0]);
     const [desc, setDesc] = useState('');
@@ -427,7 +488,7 @@ export function App() {
         try {
             const res = await fetch('/api/reports', {
                 method: 'PATCH',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (muniSess ? muniSess.token : '') },
                 body: JSON.stringify({ token: r.token, status: 'fixed' }),
             });
             if (!res.ok) throw new Error('fail');
@@ -482,21 +543,12 @@ export function App() {
         try {
             await fetch('/api/reports', {
                 method: 'PATCH',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (svcSess ? svcSess.token : '') },
                 body: JSON.stringify({ kind: 'service', token: r.token, status: next }),
             });
         } catch {
             /* stays moved on this phone only */
         }
-    }
-
-    // The UPI intent for one provider's month. Demo only: the payee is a placeholder handle.
-    function upiIntent(key: string) {
-        const who = key.split(' - ')[0];
-        return 'upi://pay?pa=' + encodeURIComponent(DEMO_UPI) +
-            '&pn=' + encodeURIComponent('POURA Demo') +
-            '&am=' + SUB_PRICE + '.00&cu=INR' +
-            '&tn=' + encodeURIComponent('POURA ' + who + ' subscription');
     }
 
     // Demo billing: marks the month paid here and on the server so the row reads Active.
@@ -509,7 +561,7 @@ export function App() {
         try {
             await fetch('/api/reports', {
                 method: 'PATCH',
-                headers: { 'content-type': 'application/json' },
+                headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (svcSess ? svcSess.token : '') },
                 body: JSON.stringify({ kind: 'sub', provider: key, until }),
             });
         } catch {
@@ -804,7 +856,7 @@ export function App() {
                         {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
                         {sync === 'loading' && 'Server ninnu jobs load aakunnu...'}
                         {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
-                        <button type="button" className="poura-sync-btn" onClick={() => { pull(); }}>Refresh</button>
+                        <button type="button" className="poura-sync-btn" onClick={() => { pull('svc', svcSess); }}>Refresh</button>
                     </p>
                     <div className="poura-kpis six">
                         <div><span>Requests</span><b>{requests.length}</b></div>
@@ -851,7 +903,6 @@ export function App() {
                                     <small style={{ display: 'block', marginTop: 4, color: '#0f766e' }}>
                                         {p.state === 'trial' ? `Trial ${p.daysLeft} days left. Pay now, ${SUB_PERIOD_DAYS} days add aakum.` : p.state === 'due' ? 'Trial kazhinju. Pay cheythal continue aakum.' : `Renewal. Pay cheythal ${SUB_PERIOD_DAYS} days koodi.`}
                                     </small>
-                                    <a href={upiIntent(p.key)} style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700, color: 'var(--teal)', textDecoration: 'underline' }}>Open UPI app</a>
                                     <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 8, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => markPaid(p.key)}>Demo: payment aayi</button>
                                 </div>}
                             </div>
@@ -882,7 +933,7 @@ export function App() {
                         {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
                         {sync === 'loading' && 'Server ninnu reports load aakunnu...'}
                         {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
-                        <button type="button" className="poura-sync-btn" onClick={() => { pull(); }}>Refresh</button>
+                        <button type="button" className="poura-sync-btn" onClick={() => { pull('muni', muniSess); }}>Refresh</button>
                     </p>
                     <div className="poura-kpis">
                         <div><span>Total</span><b>{total}</b></div>
@@ -917,4 +968,4 @@ export function App() {
             <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;
-}
+                            }

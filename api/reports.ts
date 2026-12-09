@@ -1,6 +1,7 @@
 import { put, list, head, del } from '@vercel/blob';
+import { createHmac, timingSafeEqual } from 'crypto';
 
-// Reports API for the citizen app and the Municipality Dashboard.
+// Reports API for the citizen app and the two dashboards.
 //
 // Storage shape: every change writes a NEW immutable snapshot at poura/d/<seq>.json,
 // and the highest seq is the current state. A read finds the newest snapshot with
@@ -12,16 +13,35 @@ import { put, list, head, del } from '@vercel/blob';
 // Writes cannot overwrite each other: put() refuses to replace an existing
 // path, so two submissions in the same second get different sequence numbers
 // instead of one silently replacing the other.
+//
+// Access: a citizen files a report or asks for a provider without signing in, and
+// that is the only thing an anonymous caller can do. Every read, and every change to
+// an existing record, needs a session token that this function minted for an
+// allow-listed dashboard email. The token is signed with the deployment's secret, so
+// a caller cannot make one up, and it carries its scope: a Municipality session only
+// ever sees civic complaints, a Services session only ever sees provider jobs. The
+// check happens here, on the server; the browser is not trusted to hide anything.
 
 const PREFIX = 'poura/d/';
 const LEGACY_DOC = 'poura/reports.json'; // pre-snapshot storage, migrated on first read
 const TYPES = ['Road Kuzhy', 'Street Light', 'Waste Koon', 'Vellam Leak', 'Other'];
-const ADMINS = ['ambadis7797@gmail.com'];
+// Two separate gates, two separate scopes. Adding someone to one list never gives
+// them the other side.
+const MUNI_ADMINS = ['ambadis7797@gmail.com']; // Municipality Dashboard (civic complaints)
+// Services owner list. ambadis7797 is a temporary fallback: it comes off once he
+// confirms he can sign in with ambadis7891.
+const SERVICE_ADMINS = ['ambadis7891@gmail.com', 'ambadis7797@gmail.com'];
+const SESSION_HOURS = 12;
 const MAX_PHOTO_CHARS = 1500000;
 const MAX_REPORTS = 400;
 const KEEP_VERSIONS = 6;
 const START_SEQ = 128;
 
+// The signing key. POURA_AUTH_SECRET is optional; the Blob token is always present in
+// this deployment, so a session can never be minted or checked without a secret.
+const SECRET = process.env.POURA_AUTH_SECRET || process.env.BLOB_READ_WRITE_TOKEN || '';
+
+type Scope = 'muni' | 'svc';
 type Status = 'pending' | 'fixed';
 type SvcStatus = 'new' | 'assigned' | 'completed';
 type Rec = {
@@ -63,6 +83,54 @@ function istStamp(d: Date = new Date()): string {
     const g = (t: string) => (parts.find((p) => p.type === t) || {}).value || '';
     return `${Number(g('day'))} ${g('month')}, ${Number(g('hour'))}:${g('minute')} ${g('dayPeriod').toUpperCase()}`;
 }
+
+// ---- sessions -------------------------------------------------------------
+
+function sign(body: string): string {
+    return createHmac('sha256', SECRET).update(body).digest('base64url');
+}
+
+// A session token: base64url(payload).hmac. The payload names the scope, the email it
+// was minted for, and when it stops working.
+function mint(scope: Scope, email: string): string {
+    const body = Buffer.from(
+        JSON.stringify({ s: scope, e: email, x: Date.now() + SESSION_HOURS * 3600 * 1000 }),
+        'utf8'
+    ).toString('base64url');
+    return body + '.' + sign(body);
+}
+
+function verify(raw: string): { scope: Scope; email: string } | null {
+    if (!SECRET || typeof raw !== 'string') return null;
+    const cut = raw.lastIndexOf('.');
+    if (cut <= 0) return null;
+    const body = raw.slice(0, cut);
+    const got = raw.slice(cut + 1);
+    const want = sign(body);
+    if (got.length !== want.length) return null;
+    if (!timingSafeEqual(Buffer.from(got), Buffer.from(want))) return null;
+    try {
+        const j = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        if (!j || (j.s !== 'muni' && j.s !== 'svc')) return null;
+        if (typeof j.x !== 'number' || j.x < Date.now()) return null;
+        const email = String(j.e || '').trim().toLowerCase();
+        // The allow-list is re-checked on every request, so removing someone from it
+        // takes effect immediately instead of when their token happens to expire.
+        const list = j.s === 'muni' ? MUNI_ADMINS : SERVICE_ADMINS;
+        if (list.indexOf(email) < 0) return null;
+        return { scope: j.s, email };
+    } catch {
+        return null;
+    }
+}
+
+function sessionOf(req: any): { scope: Scope; email: string } | null {
+    const h = req && req.headers ? req.headers.authorization || req.headers.Authorization || '' : '';
+    const m = /^Bearer\s+(.+)$/i.exec(String(h).trim());
+    return m ? verify(m[1].trim()) : null;
+}
+
+// ---- storage --------------------------------------------------------------
 
 async function fetchBlob(url: string): Promise<string> {
     const u = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
@@ -154,19 +222,46 @@ async function tidy(older: string[]): Promise<void> {
 export default async function handler(req: any, res: any) {
     res.setHeader('cache-control', 'no-store, max-age=0');
     try {
-        if (req.method === 'GET') {
-            const { doc, older } = await readDoc();
-            await tidy(older);
-            return res.status(200).json({ ok: true, reports: doc.reports, requests: doc.requests, subs: doc.subs || {}, seq: doc.seq });
+        const session = sessionOf(req);
+        const body = req.body || {};
+
+        // Sign in. The only public way to get a session, and only for an allow-listed
+        // email. A session is per dashboard, never both.
+        if (req.method === 'POST' && body.kind === 'login') {
+            const scope: Scope | '' = body.scope === 'muni' ? 'muni' : body.scope === 'svc' ? 'svc' : '';
+            const who = String(body.email || '').trim().toLowerCase();
+            if (!scope) return res.status(400).json({ ok: false, error: 'scope' });
+            if (!SECRET) return res.status(503).json({ ok: false, error: 'auth_not_configured' });
+            const list = scope === 'muni' ? MUNI_ADMINS : SERVICE_ADMINS;
+            if (list.indexOf(who) < 0) return res.status(403).json({ ok: false, error: 'not_allowed' });
+            return res.status(200).json({ ok: true, scope, email: who, token: mint(scope, who) });
         }
 
-        if (req.method === 'POST' && (req.body || {}).kind === 'service') {
-            const b = req.body || {};
-            const provider = String(b.provider || '').slice(0, 80);
-            const trade = String(b.trade || '').slice(0, 60);
-            const note = String(b.note || '').slice(0, 400);
-            const loc = String(b.loc || '').slice(0, 120);
-            const when = String(b.when || 'Ippo thanne').slice(0, 60);
+        // Reads: signed in, and only your own side of the store.
+        if (req.method === 'GET') {
+            if (!session) return res.status(401).json({ ok: false, error: 'auth' });
+            const { doc, older } = await readDoc();
+            await tidy(older);
+            if (session.scope === 'muni') {
+                return res.status(200).json({ ok: true, scope: 'muni', reports: doc.reports, seq: doc.seq });
+            }
+            return res.status(200).json({
+                ok: true,
+                scope: 'svc',
+                requests: doc.requests,
+                subs: doc.subs || {},
+                seq: doc.seq,
+            });
+        }
+
+        // A citizen asking for a provider. Open on purpose: this is how the Services
+        // tab works with no login. It creates one request and reads nothing back.
+        if (req.method === 'POST' && body.kind === 'service') {
+            const provider = String(body.provider || '').slice(0, 80);
+            const trade = String(body.trade || '').slice(0, 60);
+            const note = String(body.note || '').slice(0, 400);
+            const loc = String(body.loc || '').slice(0, 120);
+            const when = String(body.when || 'Ippo thanne').slice(0, 60);
             if (!provider) return res.status(400).json({ ok: false, error: 'provider' });
             if (!note) return res.status(400).json({ ok: false, error: 'note' });
             if (!loc) return res.status(400).json({ ok: false, error: 'loc' });
@@ -198,12 +293,13 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
+        // A citizen filing a report. Open on purpose: this is how the citizen form works
+        // with no login. It creates one report and returns that report, nothing else.
         if (req.method === 'POST') {
-            const b = req.body || {};
-            const type = String(b.type || '');
-            const loc = String(b.loc || '').slice(0, 120);
-            const desc = String(b.desc || '').slice(0, 600);
-            const photo = typeof b.photo === 'string' && b.photo.slice(0, 11) === 'data:image/' ? b.photo : '';
+            const type = String(body.type || '');
+            const loc = String(body.loc || '').slice(0, 120);
+            const desc = String(body.desc || '').slice(0, 600);
+            const photo = typeof body.photo === 'string' && body.photo.slice(0, 11) === 'data:image/' ? body.photo : '';
             if (TYPES.indexOf(type) < 0) return res.status(400).json({ ok: false, error: 'type' });
             if (!loc) return res.status(400).json({ ok: false, error: 'loc' });
             if (photo.length > MAX_PHOTO_CHARS) return res.status(413).json({ ok: false, error: 'photo_too_big' });
@@ -234,11 +330,14 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
+        // ---- everything below changes an existing record: Services session ----
+
         // Provider subscription (demo billing). until = 'YYYY-MM-DD', or '' to clear it.
-        if ((req.method === 'PATCH' || req.method === 'PUT') && (req.body || {}).kind === 'sub') {
-            const b = req.body || {};
-            const provider = String(b.provider || '').slice(0, 80);
-            const until = String(b.until || '');
+        if ((req.method === 'PATCH' || req.method === 'PUT') && body.kind === 'sub') {
+            if (!session) return res.status(401).json({ ok: false, error: 'auth' });
+            if (session.scope !== 'svc') return res.status(403).json({ ok: false, error: 'wrong_scope' });
+            const provider = String(body.provider || '').slice(0, 80);
+            const until = String(body.until || '');
             if (!provider) return res.status(400).json({ ok: false, error: 'provider' });
             if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return res.status(400).json({ ok: false, error: 'until' });
 
@@ -260,10 +359,11 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
-        if ((req.method === 'PATCH' || req.method === 'PUT') && (req.body || {}).kind === 'service') {
-            const b = req.body || {};
-            const token = String(b.token || '');
-            const st = String(b.status || '');
+        if ((req.method === 'PATCH' || req.method === 'PUT') && body.kind === 'service') {
+            if (!session) return res.status(401).json({ ok: false, error: 'auth' });
+            if (session.scope !== 'svc') return res.status(403).json({ ok: false, error: 'wrong_scope' });
+            const token = String(body.token || '');
+            const st = String(body.status || '');
             if (!token) return res.status(400).json({ ok: false, error: 'token' });
             if (['new', 'assigned', 'completed'].indexOf(st) < 0) return res.status(400).json({ ok: false, error: 'status' });
 
@@ -286,10 +386,12 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
+        // Marking a complaint fixed (or back to pending): Municipality session only.
         if (req.method === 'PATCH' || req.method === 'PUT') {
-            const b = req.body || {};
-            const token = String(b.token || '');
-            const status: Status = b.status === 'fixed' ? 'fixed' : 'pending';
+            if (!session) return res.status(401).json({ ok: false, error: 'auth' });
+            if (session.scope !== 'muni') return res.status(403).json({ ok: false, error: 'wrong_scope' });
+            const token = String(body.token || '');
+            const status: Status = body.status === 'fixed' ? 'fixed' : 'pending';
             if (!token) return res.status(400).json({ ok: false, error: 'token' });
 
             let last: any = null;
@@ -311,15 +413,15 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
-        // Staff only: drop a report that is spam or a test row.
+        // Staff only: drop a report that is spam or a test row. The session decides which
+        // side of the store the delete can reach.
         if (req.method === 'DELETE') {
-            const b = req.body || {};
-            const token = String(b.token || '');
-            const who = String(b.admin || '').trim().toLowerCase();
+            if (!session) return res.status(401).json({ ok: false, error: 'auth' });
+            const token = String(body.token || '');
             // A DELETE body is not always parsed, so the kind may arrive as ?kind=service.
-            const svc = String((req.query && req.query.kind) || b.kind || '') === 'service';
+            const svc = String((req.query && req.query.kind) || body.kind || '') === 'service';
+            if (session.scope !== (svc ? 'svc' : 'muni')) return res.status(403).json({ ok: false, error: 'wrong_scope' });
             if (!token) return res.status(400).json({ ok: false, error: 'token' });
-            if (ADMINS.indexOf(who) < 0) return res.status(403).json({ ok: false, error: 'not_admin' });
 
             for (let attempt = 0; attempt < 5; attempt++) {
                 const { doc, older } = await readDoc();

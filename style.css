@@ -57,7 +57,7 @@ body { background: var(--bg); }
 .poura-hero { background: radial-gradient(900px 420px at 88% -12%, rgba(56, 189, 248, .32), transparent 62%), radial-gradient(760px 420px at -5% 105%, rgba(20, 184, 166, .3), transparent 60%), var(--navy); color: #fff; padding: 26px 0 34px; }
 .poura-hero-in { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 .poura-hero-brand { display: inline-flex; background: #fff; border-radius: var(--r-md); padding: 10px 14px; box-shadow: 0 14px 30px rgba(3, 12, 24, .24); margin-bottom: 18px; }
-.poura-hero h1.poura-hero-name { font-family: 'Noto Sans Malayalam', 'Nirmala UI', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; line-height: 1.4; font-size: clamp(25px, 7.4vw, 38px); background: none; color: #fff; -webkit-text-fill-color: #fff; padding-bottom: 0; }
+.poura-hero h1.poura-hero-name { letter-spacing: -1.2px; line-height: 1.06; font-size: clamp(30px, 8.6vw, 46px); }
 /* the lockup in the white box stays on one line on a phone */
 .poura-hero-brand .poura-brandmark.lg .poura-brandmark-tx b { font-size: 19px; white-space: nowrap; }
 .poura-hero-brand .poura-brandmark.lg .poura-brandmark-ic { width: 44px; height: 44px; }
@@ -224,7 +224,7 @@ body { background: var(--bg); }
     .poura-hero { padding: 56px 0 64px; }
     .poura-hero-in { padding: 0 24px; }
     .poura-hero h1 { font-size: 64px; letter-spacing: -2.4px; }
-    .poura-hero-name { font-size: 50px; letter-spacing: 0; }
+    .poura-hero-name { font-size: 60px; letter-spacing: -2.2px; }
     .poura-lead { font-size: 17.5px; }
     .poura-hstats { grid-template-columns: repeat(4, 1fr); }
     .poura-main { padding: 30px 24px 8px; }

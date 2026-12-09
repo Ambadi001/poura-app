@@ -11,7 +11,7 @@ type Report = { token: string; type: string; loc: string; desc: string; status: 
 type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'svcdash' | 'dash';
 type Reward = { cost: number; title: string; where: string; icon: string };
 type SvcStatus = 'new' | 'assigned' | 'completed';
-type SvcReq = { token: string; provider: string; trade: string; note: string; loc: string; when: string; status: SvcStatus; time: string };
+type SvcReq = { token: string; provider: string; trade: string; note: string; loc: string; when: string; status: SvcStatus; time: string; at?: string };
 const REWARDS: Reward[] = [
     { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile local chaya kada', icon: 'cup' },
     { cost: 100, title: 'Oru Porotta + Beef FREE', where: 'Partner hotel, Attingal', icon: 'food' },
@@ -19,8 +19,15 @@ const REWARDS: Reward[] = [
 ];
 
 type Provider = { name: string; trade: string; area: string; phone: string; hours: string };
-// Demo money figure: the platform fee carried by one completed service job.
+// The old per-job price, kept only to show a provider what the subscription replaces.
 const FEE_PER_JOB = 20;
+// Subscription (demo): 14 days free, then Rs 199 a month for unlimited jobs.
+const SUB_TRIAL_DAYS = 14;
+const SUB_PRICE = 199;
+const SUB_PERIOD_DAYS = 30;
+// POURA has no real UPI id yet, so this handle is a placeholder and not a payee.
+// It must never be swapped for a real one: the payment sheet below is demo only.
+const DEMO_UPI = 'poura-demo@demoupi';
 const WHEN_OPTS = ['Ippo thanne', 'Inn vaikittu', 'Naale ravile', 'Naale vaikittu'];
 const PROVIDERS: Provider[] = [
     { name: 'Manu', trade: 'Plumber', area: 'Attingal', phone: '90000 00101', hours: '8 AM - 7 PM' },
@@ -74,6 +81,20 @@ function readReqCache(): SvcReq[] {
     return c && Array.isArray(c.requests) ? c.requests.filter((r) => r && typeof r.token === 'string') : [];
 }
 function writeReqCache(requests: SvcReq[]) { writeJSON(CACHE_REQ, { requests }); }
+// Provider subscriptions: provider key -> the day the paid month runs out ("2025-12-22").
+type Subs = Record<string, string>;
+const CACHE_SUBS = 'poura-cache-subs-v1';
+function readSubsCache(): Subs {
+    const c = readJSON<Subs>(CACHE_SUBS);
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return {};
+    const out: Subs = {};
+    Object.keys(c).forEach((k) => { if (typeof c[k] === 'string' && c[k]) out[k] = c[k]; });
+    return out;
+}
+function writeSubsCache(subs: Subs) { writeJSON(CACHE_SUBS, subs); }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dayMonth(d: Date) { return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+function isoDay(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 // The demo complaints always stay in the list, newest first, without duplicates.
 function withDemo(mine: Report[]): Report[] {
     const have = new Set(mine.map((r) => r.token));
@@ -249,6 +270,8 @@ export function App() {
     const [tab, setTab] = useState<Tab>('home');
     const [reports, setReports] = useState<Report[]>(() => withDemo(readCache()));
     const [requests, setRequests] = useState<SvcReq[]>(() => readReqCache());
+    const [subs, setSubs] = useState<Subs>(() => readSubsCache());
+    const [payFor, setPayFor] = useState('');
     const [points, setPoints] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.points === 'number' ? c.points : 0; });
     const [myReports, setMyReports] = useState<number>(() => { const c = readJSON<Coins>(COINS); return c && typeof c.myReports === 'number' ? c.myReports : 0; });
     const [code, setCode] = useState('');
@@ -273,6 +296,11 @@ export function App() {
             const reqs: SvcReq[] = Array.isArray(j.requests) ? j.requests.filter((x: SvcReq) => x && typeof x.token === 'string') : [];
             setRequests(reqs);
             writeReqCache(reqs);
+            const sv = j.subs && typeof j.subs === 'object' && !Array.isArray(j.subs) ? (j.subs as Subs) : {};
+            const clean: Subs = {};
+            Object.keys(sv).forEach((k) => { if (typeof sv[k] === 'string' && sv[k]) clean[k] = sv[k]; });
+            setSubs(clean);
+            writeSubsCache(clean);
             setSync('live');
             setSyncedAt(clock());
             return true;
@@ -313,14 +341,32 @@ export function App() {
     const pending = total - fixed;
     const rate = total ? Math.round((fixed / total) * 100) : 0;
     const svcDone = requests.filter((r) => r.status === 'completed');
-    const feesTotal = svcDone.length * FEE_PER_JOB;
     const svcOpen = requests.filter((r) => r.status !== 'completed').length;
+    // Each provider: real job counts, plus where their subscription stands.
+    // The trial starts on the day of their first job, which is the day POURA started sending them work.
     const providerStats = PROVIDERS.map((p) => {
         const key = p.name + ' - ' + p.trade;
         const mine = requests.filter((r) => r.provider === key);
         const done = mine.filter((r) => r.status === 'completed').length;
-        return { key, received: mine.length, done, open: mine.length - done, fee: done * FEE_PER_JOB };
+        const firstAt = mine.reduce((acc: number, r) => { const t = r.at ? new Date(r.at).getTime() : 0; return t && (!acc || t < acc) ? t : acc; }, 0);
+        const now = Date.now();
+        const trialEnds = (firstAt || now) + SUB_TRIAL_DAYS * 86400000;
+        const paidTill = subs[key] ? new Date(subs[key] + 'T23:59:59').getTime() : 0;
+        const state: 'trial' | 'active' | 'due' = paidTill > now ? 'active' : trialEnds > now ? 'trial' : 'due';
+        return {
+            key,
+            received: mine.length,
+            done,
+            open: mine.length - done,
+            state,
+            daysLeft: Math.max(0, Math.ceil((trialEnds - now) / 86400000)),
+            paidTill: paidTill ? new Date(paidTill) : null,
+            worth: done * FEE_PER_JOB,
+        };
     }).filter((x) => x.received > 0).sort((a, b) => b.open - a.open || b.received - a.received);
+    const trialCount = providerStats.filter((p) => p.state === 'trial').length;
+    const activeCount = providerStats.filter((p) => p.state === 'active').length;
+    const mrr = activeCount * SUB_PRICE;
 
     const go = (t: Tab) => { setTab(t); setToast(''); window.scrollTo(0, 0); };
 
@@ -443,6 +489,33 @@ export function App() {
             });
         } catch {
             /* stays moved on this phone only */
+        }
+    }
+
+    // The UPI intent for one provider's month. Demo only: the payee is a placeholder handle.
+    function upiIntent(key: string) {
+        const who = key.split(' - ')[0];
+        return 'upi://pay?pa=' + encodeURIComponent(DEMO_UPI) +
+            '&pn=' + encodeURIComponent('POURA Demo') +
+            '&am=' + SUB_PRICE + '.00&cu=INR' +
+            '&tn=' + encodeURIComponent('POURA ' + who + ' subscription');
+    }
+
+    // Demo billing: marks the month paid here and on the server so the row reads Active.
+    // No money moves and no real UPI id is involved.
+    async function markPaid(key: string) {
+        const until = isoDay(new Date(Date.now() + SUB_PERIOD_DAYS * 86400000));
+        setSubs((prev) => { const next = { ...prev, [key]: until }; writeSubsCache(next); return next; });
+        setPayFor('');
+        setToast(`Demo payment: ${key} active till ${dayMonth(new Date(until + 'T12:00:00'))}. Rs ${SUB_PRICE} month, unlimited jobs.`);
+        try {
+            await fetch('/api/reports', {
+                method: 'PATCH',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ kind: 'sub', provider: key, until }),
+            });
+        } catch {
+            /* stays marked on this phone only */
         }
     }
 
@@ -735,11 +808,13 @@ export function App() {
                         {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
                         <button type="button" className="poura-sync-btn" onClick={() => { pull(); }}>Refresh</button>
                     </p>
-                    <div className="poura-kpis">
+                    <div className="poura-kpis six">
                         <div><span>Requests</span><b>{requests.length}</b></div>
                         <div className="warn"><span>Open</span><b>{svcOpen}</b></div>
                         <div className="ok"><span>Completed</span><b>{svcDone.length}</b></div>
-                        <div><span>Fees (demo)</span><b>Rs {feesTotal}</b></div>
+                        <div><span>On trial</span><b>{trialCount}</b></div>
+                        <div className="ok"><span>Active subs</span><b>{activeCount}</b></div>
+                        <div><span>Monthly (demo)</span><b>Rs {mrr}</b></div>
                     </div>
                     <div className="poura-bar big"><i style={{ width: `${requests.length ? Math.round((svcDone.length / requests.length) * 100) : 0}%` }} /></div>
                 </section>
@@ -755,12 +830,31 @@ export function App() {
                     </section>
                     <section className="poura-panel">
                         <h2 className="poura-h">Providers</h2>
-                        <p className="poura-sub">Received, completed, open and fees owed. Demo figure: Rs {FEE_PER_JOB} per completed job.</p>
-                        {providerStats.length ? providerStats.map((p) => <div className="poura-leader" key={p.key} style={{ alignItems: 'flex-start' }}>
-                            <span style={{ flex: 1 }}><b>{p.key}</b><br /><small style={{ color: '#64748b' }}>{p.received} received - {p.done} completed - {p.open} open</small></span>
-                            <b style={{ color: p.open > 0 ? '#b45309' : '#0f766e' }}>Rs {p.fee}</b>
+                        <p className="poura-sub">Demo subscription: {SUB_TRIAL_DAYS} days free, then Rs {SUB_PRICE} a month for unlimited jobs. Job counts are real; the money figures and the UPI id are demo.</p>
+                        {providerStats.length ? providerStats.map((p) => <div className="poura-leader" key={p.key} style={{ alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 4 }}>
+                            <div style={{ flex: '1 1 100%' }}>
+                                <b>{p.key}</b>
+                                <span className={`poura-tag ${p.state === 'active' ? 'done' : p.state === 'due' ? 'due' : 'wait'}`} style={{ marginLeft: 8, marginTop: 0 }}>
+                                    {p.state === 'active' ? `Active till ${p.paidTill ? dayMonth(p.paidTill) : ''}` : p.state === 'trial' ? `Trial, ${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} left` : 'Due'}
+                                </span>
+                                <br /><small style={{ color: '#64748b' }}>{p.received} received - {p.done} completed - {p.open} open</small>
+                            </div>
+                            {p.state === 'trial' && <small style={{ flex: '1 1 100%', color: '#0f766e' }}>
+                                {p.done > 0
+                                    ? `${p.received} jobs received, ${p.done} completed. At Rs ${FEE_PER_JOB} a job that would have been Rs ${p.worth}.`
+                                    : `${p.received} jobs received so far. Subscription il job limit illa.`}
+                            </small>}
+                            {(p.state === 'due' || p.state === 'active') && <div style={{ flex: '1 1 100%' }}>
+                                <button type="button" className="poura-btn primary" style={{ minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => setPayFor(payFor === p.key ? '' : p.key)}>Pay Rs {SUB_PRICE}</button>
+                                {payFor === p.key && <div style={{ marginTop: 8, padding: '10px 12px', background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12 }}>
+                                    <b style={{ display: 'block', fontSize: 12.5 }}>Demo payment - Rs {SUB_PRICE} for {p.key.split(' - ')[0]}</b>
+                                    <small style={{ color: '#64748b' }}>UPI id: {DEMO_UPI} (placeholder, demo only. No money moves.)</small>
+                                    <a href={upiIntent(p.key)} style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700 }}>Open UPI app</a>
+                                    <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 8, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => markPaid(p.key)}>Demo: payment aayi</button>
+                                </div>}
+                            </div>}
                         </div>) : <p className="poura-sub">Ithu vare provider job illa.</p>}
-                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Total fees (demo)</b></span><b>Rs {feesTotal}</b></div>
+                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Monthly (demo)</b></span><b>Rs {mrr}</b></div>
                     </section>
                 </div>
             </>}

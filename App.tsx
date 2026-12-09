@@ -845,15 +845,20 @@ export function App() {
                                     ? `${jobsWord(p.received)} received, ${p.done} completed. At Rs ${FEE_PER_JOB} a job that would have been Rs ${p.worth}.`
                                     : `${jobsWord(p.received)} received so far. Subscription il job limit illa.`}
                             </small>}
-                            {(p.state === 'due' || p.state === 'active') && <div style={{ flex: '1 1 100%' }}>
+                            {/* Every row can pay: a trial provider can start the plan early, which is the
+                                only way to reach the payment sheet inside a 14 day trial. */}
+                            <div style={{ flex: '1 1 100%' }}>
                                 <button type="button" className="poura-btn primary" style={{ minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => setPayFor(payFor === p.key ? '' : p.key)}>Pay Rs {SUB_PRICE}</button>
                                 {payFor === p.key && <div style={{ marginTop: 8, padding: '10px 12px', background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12 }}>
                                     <b style={{ display: 'block', fontSize: 12.5 }}>Demo payment - Rs {SUB_PRICE} for {p.key.split(' - ')[0]}</b>
                                     <small style={{ color: '#64748b' }}>UPI id: {DEMO_UPI} (placeholder, demo only. No money moves.)</small>
+                                    <small style={{ display: 'block', marginTop: 4, color: '#0f766e' }}>
+                                        {p.state === 'trial' ? `Trial ${p.daysLeft} days left. Pay now, ${SUB_PERIOD_DAYS} days add aakum.` : p.state === 'due' ? 'Trial kazhinju. Pay cheythal continue aakum.' : `Renewal. Pay cheythal ${SUB_PERIOD_DAYS} days koodi.`}
+                                    </small>
                                     <a href={upiIntent(p.key)} style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700 }}>Open UPI app</a>
                                     <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 8, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => markPaid(p.key)}>Demo: payment aayi</button>
                                 </div>}
-                            </div>}
+                            </div>
                         </div>) : <p className="poura-sub">Ithu vare provider job illa.</p>}
                         <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Monthly (demo)</b></span><b>Rs {mrr}</b></div>
                     </section>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import logoFull from './6-logo.png';
 import logoIcon from './5-logo-icon.png';
 
@@ -69,6 +69,57 @@ function clock(): string {
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
     const h = d.getHours();
     return `${d.getDate()} ${mon}, ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+// Photo relevance check. A real image model (CLIP) runs in the browser, so there is no
+// API key and no paid service. It is deliberately biased to accept: a photo is only
+// rejected when the model is clearly more confident that it is a selfie, a screenshot or
+// document, or an indoor scene. If the model cannot load, the photo is accepted.
+const CIVIC_LABELS = [
+    'a photo of a pothole on a road',
+    'a damaged road with cracks and holes',
+    'standing water or a flooded street',
+    'a pile of garbage on a street',
+    'an overflowing drain or an open manhole',
+    'a broken or damaged street light',
+    'damaged public property or a broken bench',
+    'waste dumped beside a road',
+];
+const OFF_LABELS = [
+    'a selfie of a person',
+    'a close up photo of a persons face',
+    'a screenshot of a phone screen',
+    'a screenshot of a text document',
+    'a page of a document with text',
+    'an indoor room inside a house',
+    'food on a plate',
+];
+type Verdict = 'idle' | 'busy' | 'ok' | 'off' | 'unknown';
+let checker: Promise<any> | null = null;
+function loadChecker(): Promise<any> {
+    if (!checker) {
+        checker = (async () => {
+            const mod: any = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+            mod.env.allowLocalModels = false;
+            return await mod.pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32');
+        })();
+    }
+    return checker;
+}
+async function photoVerdict(dataUrl: string): Promise<Verdict> {
+    try {
+        const clf = await loadChecker();
+        const out: Array<{ label: string; score: number }> = await clf(dataUrl, [...CIVIC_LABELS, ...OFF_LABELS]);
+        let civic = 0;
+        let off = 0;
+        for (const o of out) {
+            if (CIVIC_LABELS.indexOf(o.label) >= 0) civic = Math.max(civic, o.score);
+            else off = Math.max(off, o.score);
+        }
+        return off > civic && off >= 0.35 ? 'off' : 'ok';
+    } catch {
+        return 'unknown';
+    }
 }
 
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
@@ -167,8 +218,12 @@ export function App() {
             if (!r.ok) throw new Error('http ' + r.status);
             const j = await r.json();
             const list: Report[] = Array.isArray(j.reports) ? j.reports.filter((x: Report) => x && typeof x.token === 'string') : [];
-            setReports(withDemo(list));
-            writeCache(list);
+            // Keep anything submitted here that the server has not echoed back yet.
+            const seen = new Set(list.map((x) => x.token));
+            const mine = localRef.current.filter((x) => !seen.has(x.token));
+            localRef.current = mine;
+            setReports(withDemo([...list, ...mine]));
+            writeCache([...list, ...mine]);
             setSync('live');
             setSyncedAt(clock());
             return true;
@@ -180,17 +235,22 @@ export function App() {
 
     useEffect(() => { pull(); }, [pull]);
 
+    // Warm the photo checker up as soon as the Report tab opens.
+    useEffect(() => { if (tab === 'report') loadChecker().catch(() => { /* offline: accept */ }); }, [tab]);
+
     // Staff open the Dashboard on other phones, so refresh it while it is open.
     useEffect(() => {
         if (tab !== 'dash' || !admin) return;
         pull();
-        const id = window.setInterval(() => { pull(); }, 25000);
+        const id = window.setInterval(() => { pull(); }, 12000);
         return () => window.clearInterval(id);
     }, [tab, admin, pull]);
     const [type, setType] = useState(TYPES[0]);
     const [loc, setLoc] = useState(LOCS[0]);
     const [desc, setDesc] = useState('');
     const [photo, setPhoto] = useState<string | null>(null);
+    const [check, setCheck] = useState<Verdict>('idle');
+    const localRef = useRef<Report[]>([]);
     const [token, setToken] = useState<string | null>(null);
     const [query, setQuery] = useState('');
     const [tracked, setTracked] = useState<Report | null | undefined>(undefined);
@@ -204,6 +264,13 @@ export function App() {
     const go = (t: Tab) => { setTab(t); setToast(''); window.scrollTo(0, 0); };
 
     async function submit() {
+        if (check === 'busy') { setToast('Photo check nadakkunnu, onnu kazhiyatte.'); return; }
+        if (photo && check === 'idle') {
+            const v = await photoVerdict(photo);
+            setCheck(v);
+            if (v === 'off') { setToast('Ee photo civic problem aayi thonunnilla. Vere photo try cheyya.'); return; }
+        }
+        if (photo && check === 'off') { setToast('Ee photo civic problem aayi thonunnilla. Vere photo try cheyya.'); return; }
         const text = desc || 'Photo il kaanunna problem';
         let rec: Report | null = null;
         let sent = true;
@@ -222,6 +289,7 @@ export function App() {
             writeCache([rec, ...local]);
         }
         const made = rec;
+        localRef.current = [made, ...localRef.current];
         setReports((prev) => withDemo([made, ...prev.filter((x) => x.token !== made.token)]));
         setPoints(points + 10);
         setMyReports(myReports + 1);
@@ -232,6 +300,7 @@ export function App() {
             : `Token: ${made.token} | Server ilekku pokunnilla, ithu ee phone il mathram save aayi.`);
         setDesc('');
         setPhoto(null);
+        setCheck('idle');
     }
     function track() {
         const v = query.trim().toUpperCase();
@@ -274,11 +343,15 @@ export function App() {
                 c.width = Math.round(img.width * s2);
                 c.height = Math.round(img.height * s2);
                 const ctx = c.getContext('2d');
-                if (!ctx) { setPhoto(src); return; }
+                if (!ctx) { setPhoto(src); setCheck('busy'); photoVerdict(src).then(setCheck); return; }
                 ctx.drawImage(img, 0, 0, c.width, c.height);
-                try { setPhoto(c.toDataURL('image/jpeg', 0.72)); } catch { setPhoto(src); }
+                let small = src;
+                try { small = c.toDataURL('image/jpeg', 0.72); } catch { /* keep original */ }
+                setPhoto(small);
+                setCheck('busy');
+                photoVerdict(small).then(setCheck);
             };
-            img.onerror = () => setPhoto(src);
+            img.onerror = () => { setPhoto(src); setCheck('busy'); photoVerdict(src).then(setCheck); };
             img.src = src;
         };
         rd.readAsDataURL(f);
@@ -369,6 +442,13 @@ export function App() {
                         <input type="file" accept="image/*" onChange={onPhoto} />
                         {photo && <img className="show" src={photo} alt="Selected problem" />}
                     </label>
+                    {photo && check === 'busy' && <p className="poura-note" role="status">Photo check aakunnu...</p>}
+                    {photo && check === 'ok' && <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>Photo kollaam</p>}
+                    {check === 'off' && <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
+                        <b style={{ color: '#b91c1c', fontSize: 13 }}>Ee photo upayogikkaan pattilla.</b>
+                        <p style={{ color: '#7f1d1d', fontSize: 13, margin: '4px 0 8px' }}>Road, waste, vellam, street light polulla civic problem photo mathram iedu. Vere photo try cheyya.</p>
+                        <button type="button" className="poura-btn ghost" style={{ minHeight: 32 }} onClick={() => { setPhoto(null); setCheck('idle'); }}>Vere photo iedu</button>
+                    </div>}
                     <div className="poura-label"><span>4</span>Vivaram</div>
                     <textarea className="poura-field" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Cheriya vivaram... Eg: Kacheri Jn il valiya kuzhy, bike pokan pattunnilla" />
                     <button type="button" className="poura-btn primary wide" onClick={submit}><Icon name="bolt" size={18} />Report Submit Cheyya</button>

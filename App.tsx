@@ -206,26 +206,43 @@ const STEPS: [string, string, string][] = [
     ['03', 'Municipality fix cheyyum', 'Dashboard il complaint kaanum. Status live aayi track cheyyam, report cheythal POURA Coins kittum.'],
 ];
 
-// Municipality staff who may open the Dashboard. Add their emails here.
-const ADMINS = ['ambadis7797@gmail.com'];
+// Two separate gates, two separate lists. Adding someone to the municipality list
+// never gives them the service side.
+const MUNI_ADMINS = ['ambadis7797@gmail.com']; // Municipality Dashboard (civic complaints)
+const SERVICE_ADMINS = ['ambadis7797@gmail.com']; // Service Dashboard (provider jobs) - services owner only
 // Reports that came in before this list, so the totals keep the app's history.
 const HIST_TOTAL = 124;
 const HIST_FIXED = 82;
 
 export function App() {
-    const [admin, setAdmin] = useState<boolean>(() => { try { return ADMINS.indexOf(sessionStorage.getItem('poura-admin') || '') >= 0; } catch { return false; } });
-    const [adminEmail, setAdminEmail] = useState('');
-    const [adminErr, setAdminErr] = useState('');
-    function adminLogin() {
-        const who = adminEmail.trim().toLowerCase();
-        if (ADMINS.indexOf(who) >= 0) {
-            try { sessionStorage.setItem('poura-admin', who); } catch { /* ignore */ }
-            setAdmin(true); setAdminErr(''); setAdminEmail('');
-        } else { setAdminErr('Ee email ku admin access illa.'); }
+    // Municipality session and services session are separate: one login never opens the other.
+    const [muniAdmin, setMuniAdmin] = useState<boolean>(() => { try { return MUNI_ADMINS.indexOf(sessionStorage.getItem('poura-muni-admin') || '') >= 0; } catch { return false; } });
+    const [muniEmail, setMuniEmail] = useState('');
+    const [muniErr, setMuniErr] = useState('');
+    function muniLogin() {
+        const who = muniEmail.trim().toLowerCase();
+        if (MUNI_ADMINS.indexOf(who) >= 0) {
+            try { sessionStorage.setItem('poura-muni-admin', who); } catch { /* ignore */ }
+            setMuniAdmin(true); setMuniErr(''); setMuniEmail('');
+        } else { setMuniErr('Ee email ku municipality access illa.'); }
     }
-    function adminLogout() {
-        try { sessionStorage.removeItem('poura-admin'); } catch { /* ignore */ }
-        setAdmin(false); setTab('home');
+    function muniLogout() {
+        try { sessionStorage.removeItem('poura-muni-admin'); } catch { /* ignore */ }
+        setMuniAdmin(false); setTab('home');
+    }
+    const [svcAdmin, setSvcAdmin] = useState<boolean>(() => { try { return SERVICE_ADMINS.indexOf(sessionStorage.getItem('poura-svc-admin') || '') >= 0; } catch { return false; } });
+    const [svcEmail, setSvcEmail] = useState('');
+    const [svcErr, setSvcErr] = useState('');
+    function svcLogin() {
+        const who = svcEmail.trim().toLowerCase();
+        if (SERVICE_ADMINS.indexOf(who) >= 0) {
+            try { sessionStorage.setItem('poura-svc-admin', who); } catch { /* ignore */ }
+            setSvcAdmin(true); setSvcErr(''); setSvcEmail('');
+        } else { setSvcErr('Ee email ku services access illa.'); }
+    }
+    function svcLogout() {
+        try { sessionStorage.removeItem('poura-svc-admin'); } catch { /* ignore */ }
+        setSvcAdmin(false); setTab('services');
     }
     const [tab, setTab] = useState<Tab>('home');
     const [reports, setReports] = useState<Report[]>(() => withDemo(readCache()));
@@ -270,11 +287,12 @@ export function App() {
 
     // Staff open the Dashboard on other phones, so refresh it while it is open.
     useEffect(() => {
-        if ((tab !== 'dash' && tab !== 'svcdash') || !admin) return;
+        const open = (tab === 'dash' && muniAdmin) || (tab === 'svcdash' && svcAdmin);
+        if (!open) return;
         pull();
         const id = window.setInterval(() => { pull(); }, 12000);
         return () => window.clearInterval(id);
-    }, [tab, admin, pull]);
+    }, [tab, muniAdmin, svcAdmin, pull]);
     const [type, setType] = useState(TYPES[0]);
     const [loc, setLoc] = useState(LOCS[0]);
     const [desc, setDesc] = useState('');
@@ -473,7 +491,7 @@ export function App() {
                 {r.status !== 'completed' && <button type="button" className="poura-btn primary" style={{ display: 'block', marginTop: 9, minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => moveService(r)}>{r.status === 'new' ? 'Assign Cheyya' : 'Complete Aakku'}</button>}
             </div>
         </div>);
-    const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['services', 'Services'], ['dash', admin ? 'Dashboard' : 'Admin']];
+    const tabs: [Tab, string][] = [['home', 'Home'], ['report', 'Report'], ['track', 'Track'], ['rewards', 'Rewards'], ['services', 'Services'], ['dash', muniAdmin ? 'Dashboard' : 'Admin']];
 
     return <div className="poura">
         <header className="poura-top">
@@ -691,20 +709,21 @@ export function App() {
                 </section>}
             </>}
 
-            {tab === 'svcdash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
-                <h2 className="poura-h">Service Dashboard - Admin Login</h2>
-                <p className="poura-sub">Local provider jobs. Municipality complaints alla.</p>
-                <input className="poura-field" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') adminLogin(); }} placeholder="Admin email" autoComplete="off" />
-                {adminErr && <p role="alert" style={{ color: '#b91c1c', marginTop: 8 }}>{adminErr}</p>}
-                <button type="button" className="poura-btn primary wide" onClick={adminLogin}><Icon name="services" size={18} />Sign in</button>
+            {tab === 'svcdash' && !svcAdmin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
+                <span className="poura-badge dark" style={{ display: 'inline-flex' }}><Icon name="services" size={14} />Services Owner Login</span>
+                <h2 className="poura-h" style={{ marginTop: 10 }}>Service Dashboard</h2>
+                <p className="poura-sub">Provider jobs only. This is not the municipality login - complaints are in the Municipality Dashboard.</p>
+                <input className="poura-field" type="email" value={svcEmail} onChange={(e) => setSvcEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') svcLogin(); }} placeholder="Services owner email" autoComplete="off" />
+                {svcErr && <p role="alert" style={{ color: '#b91c1c', marginTop: 8 }}>{svcErr}</p>}
+                <button type="button" className="poura-btn primary wide" onClick={svcLogin}><Icon name="services" size={18} />Services Owner Sign in</button>
                 <button type="button" onClick={() => go('services')} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Back to Services</button>
             </section>}
 
-            {tab === 'svcdash' && admin && <>
+            {tab === 'svcdash' && svcAdmin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
                         <span className="poura-badge dark"><Icon name="services" size={14} />Service Dashboard - Demo</span>
-                        <button type="button" className="poura-signout" onClick={adminLogout}>Sign out</button>
+                        <button type="button" className="poura-signout" onClick={svcLogout}>Sign out of services</button>
                     </div>
                     <h2>Service Dashboard</h2>
                     <p className="poura-dash-sub">Local provider jobs (plumber, electrician, carpenter). Civic complaints are in the Municipality Dashboard.</p>
@@ -744,18 +763,20 @@ export function App() {
                 </div>
             </>}
 
-            {tab === 'dash' && !admin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
-                <h2 className="poura-h">Admin Login</h2>
-                <input className="poura-field" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') adminLogin(); }} placeholder="Admin email" autoComplete="off" />
-                {adminErr && <p role="alert" style={{ color: '#fca5a5', marginTop: 8 }}>{adminErr}</p>}
-                <button type="button" className="poura-btn primary wide" onClick={adminLogin}><Icon name="dash" size={18} />Sign in</button>
+            {tab === 'dash' && !muniAdmin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
+                <span className="poura-badge dark" style={{ display: 'inline-flex' }}><Icon name="dash" size={14} />Municipality Login</span>
+                <h2 className="poura-h" style={{ marginTop: 10 }}>Municipality Dashboard</h2>
+                <p className="poura-sub">Attingal Municipality staff login - civic complaints only. Provider jobs are in the Service Dashboard.</p>
+                <input className="poura-field" type="email" value={muniEmail} onChange={(e) => setMuniEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') muniLogin(); }} placeholder="Municipality email" autoComplete="off" />
+                {muniErr && <p role="alert" style={{ color: '#b91c1c', marginTop: 8 }}>{muniErr}</p>}
+                <button type="button" className="poura-btn primary wide" onClick={muniLogin}><Icon name="dash" size={18} />Municipality Sign in</button>
             </section>}
 
-            {tab === 'dash' && admin && <>
+            {tab === 'dash' && muniAdmin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
                         <span className="poura-badge dark"><Icon name="dash" size={14} />Civic Complaints - Demo</span>
-                        <button type="button" className="poura-signout" onClick={adminLogout}>Sign out</button>
+                        <button type="button" className="poura-signout" onClick={muniLogout}>Sign out of municipality</button>
                     </div>
                     <h2>Municipality Dashboard</h2>
                     <p className="poura-dash-sub">Attingal Municipality - civic complaints (road, light, waste, water). Service jobs are in the Service Dashboard.</p>

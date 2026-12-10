@@ -497,7 +497,7 @@ function MuniImpact({ reports }: { reports: Report[] }) {
             </div>
         </div>
         <p className="poura-note" style={{ marginTop: 10, marginBottom: 0 }}>
-            Counted from the {reports.length} complaints on this dashboard. Week and time figures use the {dated.length} that carry a stored date; the built-in demo rows do not.
+            Counted from the complaints on this dashboard. Week and time figures use only the ones that carry a stored date.
         </p>
     </div>;
 }
@@ -870,7 +870,9 @@ export function App() {
         rd.readAsDataURL(f);
     }
 
-    const list = reports.map((r) => <Item key={r.token} r={r} />);
+    // The public feed shows the real reports. The four built-in demo rows carry no photo,
+    // so they stay off it; the dashboard still counts them.
+    const list = reports.filter((r) => !START.some((d) => d.token === r.token)).map((r) => <Item key={r.token} r={r} />);
     const spotCount = (r: Report) => reports.filter((x) => x.type === r.type && x.loc === r.loc && x.status === 'pending').length;
     const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} onFix={fixReport} dupes={spotCount(r)} />);
     const shownJobs = requests

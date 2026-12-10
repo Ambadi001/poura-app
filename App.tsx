@@ -213,7 +213,7 @@ function Icon({ name, size = 22 }: { name: string; size?: number }) {
     }
 }
 
-function Item({ r, detail, onFix }: { r: Report; detail?: boolean; onFix?: (r: Report) => void }) {
+function Item({ r, detail, onFix, dupes }: { r: Report; detail?: boolean; onFix?: (r: Report) => void; dupes?: number }) {
     const fixed = r.status === 'fixed';
     return <div className={`poura-item ${fixed ? 'is-fixed' : 'is-pending'}`}>
         <div className="poura-item-ic"><Icon name={r.type} /></div>
@@ -221,6 +221,7 @@ function Item({ r, detail, onFix }: { r: Report; detail?: boolean; onFix?: (r: R
             <div className="poura-item-top"><b>{r.type}</b><span className="poura-token">{r.token}</span></div>
             <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.time}</div>
             <div className="poura-item-desc">{r.desc}</div>
+            {!fixed && dupes && dupes > 1 ? <div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', marginTop: 3 }}>{dupes} per also report cheythittundu</div> : null}
             {r.photo && <img src={r.photo} alt={`Photo - ${r.type}`} style={{ display: 'block', width: '100%', maxWidth: 240, marginTop: 7, borderRadius: 10, border: '1px solid #e5eaf2' }} />}
             <span className={`poura-tag ${fixed ? 'done' : 'wait'}`}>
                 <Icon name={fixed ? 'check' : 'clock'} size={12} />
@@ -644,6 +645,7 @@ export function App() {
     const [check, setCheck] = useState<Verdict>('idle');
     const localRef = useRef<Report[]>([]);
     const [token, setToken] = useState<string | null>(null);
+    const [dupe, setDupe] = useState(0);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<'all' | 'pending' | 'fixed'>('all');
     const [svcFilter, setSvcFilter] = useState<'all' | 'open' | 'done'>('all');
@@ -716,6 +718,7 @@ export function App() {
         setPoints(points + 10);
         setMyReports(myReports + 1);
         setToken(made.token);
+        setDupe(withDemo([made, ...reports]).filter((x) => x.type === made.type && x.loc === made.loc && x.status === 'pending').length);
         const n = myReports + 1;
         setToast(sent
             ? (n >= 10 && n % 10 === 0 ? `Success! Token: ${made.token} | +10 Coins | Oru Maram nadum!` : `Success! Token: ${made.token} | +10 Coins!`)
@@ -868,7 +871,8 @@ export function App() {
     }
 
     const list = reports.map((r) => <Item key={r.token} r={r} />);
-    const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} onFix={fixReport} />);
+    const spotCount = (r: Report) => reports.filter((x) => x.type === r.type && x.loc === r.loc && x.status === 'pending').length;
+    const dashList = reports.filter((r) => filter === 'all' || r.status === filter).map((r) => <Item key={r.token} r={r} onFix={fixReport} dupes={spotCount(r)} />);
     const shownJobs = requests
         .filter((r) => svcFilter === 'all' || (svcFilter === 'open' ? r.status !== 'completed' : r.status === 'completed'))
         .map((r) => <div className="poura-item" key={r.token} style={{ borderLeft: `3px solid ${r.status === 'completed' ? '#10b981' : r.status === 'assigned' ? '#0ea5e9' : '#f59e0b'}` }}>
@@ -898,7 +902,6 @@ export function App() {
 
         {tab === 'home' && <section className="poura-hero">
             <div className="poura-hero-in">
-                <div className="poura-hero-brand"><Brand size="lg" /></div>
                 <span className="poura-live"><i />LIVE • ATTINGAL</span>
                 <h1 className="poura-hero-name">{BRAND_TAG}.</h1>
                 <p className="poura-lead">Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Oru photo edukku, report cheyya - Municipality direct aayi kanum.</p>
@@ -986,6 +989,7 @@ export function App() {
                         <p>Ninte Token Number</p>
                         <div className="poura-bigtoken">{token}</div>
                         <p>+10 POURA Points kitti!</p>
+                        {dupe > 1 && <p className="poura-note" style={{ fontWeight: 700, color: '#b45309' }}>{dupe} per also report cheythittundu.</p>}
                         <p className="poura-note">Status track cheyyan Track Tab il poyi Token Number nokku.</p>
                         <button type="button" className="poura-btn primary wide" onClick={() => { setQuery(token); setTracked(undefined); go('track'); }}>Track Cheyya<Icon name="arrow" size={16} /></button>
                     </section>}
@@ -1097,7 +1101,7 @@ export function App() {
                         </div>
                         <small style={{ display: 'block', marginTop: 9, fontSize: 11.5, color: '#047857' }}>Demo number aanu - stage il real aarum vilikkilla.</small>
                     </div>}
-                    <p className="poura-note">Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.</p>
+                    {!svcRef && <p className="poura-note">Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.</p>}
                 </section>}
             </>}
 
@@ -1208,7 +1212,6 @@ export function App() {
                         <div className="ok"><span>Fixed</span><b>{fixed}</b></div>
                         <div><span>Fix Rate</span><b>{rate}%</b></div>
                     </div>
-                    <div className="poura-bar big"><i style={{ width: `${rate}%` }} /></div>
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
@@ -1257,4 +1260,4 @@ export function App() {
             <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;
-}
+        }

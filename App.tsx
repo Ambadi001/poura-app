@@ -157,6 +157,31 @@ async function photoVerdict(dataUrl: string): Promise<Verdict> {
     }
 }
 
+// The same photo model, asked a second question: which of the five problem types is this?
+// It only ever suggests. If the model is slow, offline or unsure, it returns null and the
+// form stays exactly as it was, with nothing picked.
+const TYPE_PROMPTS: Record<string, string> = {
+    'Road Kuzhy': 'a pothole or a broken road surface with cracks and holes',
+    'Street Light': 'a broken street light or a dark street lamp post',
+    'Waste Koon': 'a pile of garbage or waste dumped on the street',
+    'Vellam Leak': 'a water pipe leak, standing water or a flooded road',
+    'Other': 'a damaged bench, sign board or other broken public property',
+};
+async function photoType(dataUrl: string): Promise<string | null> {
+    try {
+        const clf = await loadChecker();
+        const labels = TYPES.map((t) => TYPE_PROMPTS[t]);
+        const out: Array<{ label: string; score: number }> = await clf(dataUrl, labels);
+        const sorted = out.slice().sort((a, b) => b.score - a.score);
+        const top = sorted[0];
+        if (!top || top.score < 0.33) return null;
+        const i = labels.indexOf(top.label);
+        return i >= 0 ? TYPES[i] : null;
+    } catch {
+        return null;
+    }
+}
+
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
     const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
     switch (name) {
@@ -615,6 +640,7 @@ export function App() {
     const [loc, setLoc] = useState(LOCS[0]);
     const [desc, setDesc] = useState('');
     const [photo, setPhoto] = useState<string | null>(null);
+    const [autoType, setAutoType] = useState<string | null>(null);
     const [check, setCheck] = useState<Verdict>('idle');
     const localRef = useRef<Report[]>([]);
     const [token, setToken] = useState<string | null>(null);
@@ -696,6 +722,7 @@ export function App() {
             : `Token: ${made.token} | Server ilekku pokunnilla, ithu ee phone il mathram save aayi.`);
         setDesc('');
         setPhoto(null);
+        setAutoType(null);
         setCheck('idle');
     }
     function track() {
@@ -733,7 +760,7 @@ export function App() {
 
     async function sendService() {
         if (!svcProvider || svcBusy) return;
-        if (!svcNote.trim()) { setToast('Problem onnu ezhuthu, appo provider ne route cheyyaam.'); return; }
+        if (!svcNote.trim()) { setToast('Problem onnu ezhuthu, appo request provider ku pokum.'); return; }
         setSvcBusy(true);
         try {
             const r = await fetch('/api/reports', {
@@ -816,15 +843,25 @@ export function App() {
                 c.width = Math.round(img.width * s2);
                 c.height = Math.round(img.height * s2);
                 const ctx = c.getContext('2d');
-                if (!ctx) { setPhoto(src); setCheck('busy'); photoVerdict(src).then(setCheck); return; }
+                if (!ctx) {
+                    setPhoto(src); setCheck('busy');
+                    photoVerdict(src).then(setCheck);
+                    photoType(src).then((t) => { if (t) { setAutoType(t); setType(t); } });
+                    return;
+                }
                 ctx.drawImage(img, 0, 0, c.width, c.height);
                 let small = src;
                 try { small = c.toDataURL('image/jpeg', 0.72); } catch { /* keep original */ }
                 setPhoto(small);
                 setCheck('busy');
                 photoVerdict(small).then(setCheck);
+                photoType(small).then((t) => { if (t) { setAutoType(t); setType(t); } });
             };
-            img.onerror = () => { setPhoto(src); setCheck('busy'); photoVerdict(src).then(setCheck); };
+            img.onerror = () => {
+                setPhoto(src); setCheck('busy');
+                photoVerdict(src).then(setCheck);
+                photoType(src).then((t) => { if (t) { setAutoType(t); setType(t); } });
+            };
             img.src = src;
         };
         rd.readAsDataURL(f);
@@ -928,11 +965,13 @@ export function App() {
                         {photo && <img className="show" src={photo} alt="Selected problem" />}
                     </label>
                     {photo && check === 'busy' && <p className="poura-note" role="status">Photo check aakunnu...</p>}
-                    {photo && check === 'ok' && <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>Photo kollaam</p>}
+                    {photo && check === 'ok' && (autoType && type === autoType
+                        ? <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>Photo il ninnu: {autoType}. Maattan venamenkil type maattoo.</p>
+                        : <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>Photo kollaam</p>)}
                     {check === 'off' && <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
                         <b style={{ color: '#b91c1c', fontSize: 13 }}>Ee photo upayogikkaan pattilla.</b>
                         <p style={{ color: '#7f1d1d', fontSize: 13, margin: '4px 0 8px' }}>Road, waste, vellam, street light polulla civic problem photo mathram iedu. Vere photo try cheyya.</p>
-                        <button type="button" style={{ minHeight: 34, padding: '0 14px', borderRadius: 999, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={() => { setPhoto(null); setCheck('idle'); }}>Vere photo iedu</button>
+                        <button type="button" style={{ minHeight: 34, padding: '0 14px', borderRadius: 999, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={() => { setPhoto(null); setCheck('idle'); setAutoType(null); }}>Vere photo iedu</button>
                     </div>}
                     <div className="poura-label"><span>4</span>Vivaram</div>
                     <textarea className="poura-field" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Cheriya vivaram... Eg: Kacheri Jn il valiya kuzhy, bike pokan pattunnilla" />
@@ -1051,14 +1090,14 @@ export function App() {
                     <button type="button" onClick={() => { setSvcProvider(null); setSvcRef(''); }} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Cancel</button>
                     {svcRef && <div role="status" style={{ marginTop: 12, background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: 12, padding: '12px' }}>
                         <b style={{ display: 'block', color: '#065f46', fontSize: 14.5 }}>Request poyi! Reference {svcRef}</b>
-                        <p style={{ fontSize: 13, color: '#065f46', margin: '5px 0 10px' }}>Municipality ninnu provider ne route cheyyum. Vendel ippo thanne vilikkaam:</p>
+                        <p style={{ fontSize: 13, color: '#065f46', margin: '5px 0 10px' }}>Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.</p>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                             <span style={{ flex: 1, minWidth: 130, fontSize: 13, fontWeight: 700, color: '#0b1220' }}>{svcProvider.name} - {svcProvider.trade}<br /><span style={{ fontSize: 12.5, color: '#b45309' }}>{svcProvider.phone} <span style={{ fontSize: 10, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '1px 6px' }}>demo</span></span></span>
                             <a href={`tel:${svcProvider.phone.replace(/\s/g, '')}`} style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '8px 16px', borderRadius: 12, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 13.5, textDecoration: 'none' }}><Icon name="phone" size={16} />Call Cheyya</a>
                         </div>
                         <small style={{ display: 'block', marginTop: 9, fontSize: 11.5, color: '#047857' }}>Demo number aanu - stage il real aarum vilikkilla.</small>
                     </div>}
-                    <p className="poura-note">Request Municipality dashboard il varum, avar provider ne route cheyyum.</p>
+                    <p className="poura-note">Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.</p>
                 </section>}
             </>}
 
@@ -1218,4 +1257,4 @@ export function App() {
             <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;
-                    }
+}

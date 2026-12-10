@@ -389,13 +389,17 @@ export default async function handler(req: any, res: any) {
             throw last;
         }
 
-        // Marking a complaint fixed (or back to pending): Municipality session only.
+        // Marking a complaint fixed (or back to pending), and correcting what a complaint
+        // says. Municipality session only.
         if (req.method === 'PATCH' || req.method === 'PUT') {
             if (!session) return res.status(401).json({ ok: false, error: 'auth' });
             if (session.scope !== 'muni') return res.status(403).json({ ok: false, error: 'wrong_scope' });
             const token = String(body.token || '');
             const status: Status = body.status === 'fixed' ? 'fixed' : 'pending';
+            const wantsStatus = body.status === 'fixed' || body.status === 'pending';
+            const wantsEdit = typeof body.type === 'string' || typeof body.desc === 'string' || typeof body.photo === 'string';
             if (!token) return res.status(400).json({ ok: false, error: 'token' });
+            if (!wantsStatus && !wantsEdit) return res.status(400).json({ ok: false, error: 'status' });
 
             let last: any = null;
             for (let attempt = 0; attempt < 5; attempt++) {
@@ -403,9 +407,20 @@ export default async function handler(req: any, res: any) {
                 const i = doc.reports.findIndex((r) => r.token === token);
                 if (i < 0) return res.status(404).json({ ok: false, error: 'not_found' });
                 const reports = doc.reports.slice();
-                reports[i] = status === 'fixed'
-                    ? { ...reports[i], status, fixedAt: new Date().toISOString() }
-                    : { ...reports[i], status, fixedAt: undefined };
+                let next: Rec = { ...reports[i] };
+                if (wantsStatus) {
+                    next = status === 'fixed'
+                        ? { ...next, status, fixedAt: new Date().toISOString() }
+                        : { ...next, status, fixedAt: undefined };
+                }
+                if (typeof body.type === 'string') {
+                    const t = String(body.type).slice(0, 40);
+                    if (TYPES.indexOf(t) < 0) return res.status(400).json({ ok: false, error: 'type' });
+                    next.type = t;
+                }
+                if (typeof body.desc === 'string') next.desc = String(body.desc).slice(0, 300);
+                if (typeof body.photo === 'string') next.photo = String(body.photo).slice(0, MAX_PHOTO_CHARS);
+                reports[i] = next;
                 try {
                     await writeSnapshot({ ...doc, seq: doc.seq + 1, reports });
                     await tidy(older);

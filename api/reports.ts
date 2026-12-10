@@ -420,6 +420,9 @@ export default async function handler(req: any, res: any) {
                 }
                 if (typeof body.desc === 'string') next.desc = String(body.desc).slice(0, 300);
                 if (typeof body.photo === 'string') next.photo = String(body.photo).slice(0, MAX_PHOTO_CHARS);
+                // Data repair only: a corrected row can restore the fix time it already had.
+                if (body.fixedAt === null) next.fixedAt = undefined;
+                else if (typeof body.fixedAt === 'string' && !isNaN(new Date(body.fixedAt).getTime())) next.fixedAt = String(body.fixedAt).slice(0, 40);
                 reports[i] = next;
                 try {
                     await writeSnapshot({ ...doc, seq: doc.seq + 1, reports });

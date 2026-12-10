@@ -948,7 +948,7 @@ export function App() {
                 <div className="poura-cols">
                     <section className="poura-panel">
                         <h2 className="poura-h">Attingal il Ippo Nadakkunnathu</h2>
-                        {list.slice(0, 4)}
+                        {list.slice(0, 5)}
                     </section>
                     <section className="poura-panel poura-points">
                         <span className="poura-badge"><Icon name="coin" size={14} />POURA Coins</span>
@@ -1023,10 +1023,6 @@ export function App() {
                         {tracked === null && <p className="poura-err">Token kittiyilla. Eg: ATR-128 try cheyya.</p>}
                         {tracked && <Item r={tracked} detail />}
                     </div>
-                </section>
-                <section className="poura-panel">
-                    <h2 className="poura-h">Ellavarude Reports - LIVE</h2>
-                    {list}
                 </section>
             </div>}
 

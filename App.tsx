@@ -947,7 +947,10 @@ export function App() {
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
-                        <h2 className="poura-h">Attingal il Ippo Nadakkunnathu</h2>
+                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            Attingal il Ippo Nadakkunnathu
+                            <span className="poura-tag wait" style={{ marginTop: 0 }}>Sample data</span>
+                        </h2>
                         {list.slice(0, 5)}
                     </section>
                     <section className="poura-panel poura-points">

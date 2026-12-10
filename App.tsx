@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import logoIcon from './5-logo-icon.png';
 
 // The brand lives in exactly two lines: change them to rename the app everywhere.
@@ -7,7 +7,7 @@ const BRAND = 'POURA';
 const BRAND_TAG = 'Ente Naadu, Ente App';
 
 type Status = 'pending' | 'fixed';
-type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string; photo?: string };
+type Report = { token: string; type: string; loc: string; desc: string; status: Status; time: string; photo?: string; at?: string; fixedAt?: string };
 type Tab = 'home' | 'report' | 'track' | 'rewards' | 'services' | 'svcdash' | 'dash';
 type Reward = { cost: number; title: string; where: string; icon: string };
 type SvcStatus = 'new' | 'assigned' | 'completed';
@@ -248,6 +248,199 @@ function writeSession(key: string, s: Session | null) {
 const HIST_TOTAL = 124;
 const HIST_FIXED = 82;
 
+// ---------- Municipality dashboard extras: map and impact (demo) ----------
+// Both panels only read the complaints the dashboard already holds. Nothing here
+// writes anything, and if the map library or its tiles never arrive the panel falls
+// back to a drawn diagram of the town, so it can never sit on stage as an empty box.
+
+const TYPE_COLOR: Record<string, string> = {
+    'Road Kuzhy': '#dc2626',
+    'Street Light': '#f59e0b',
+    'Waste Koon': '#10b981',
+    'Vellam Leak': '#0ea5e9',
+    'Other': '#7c3aed',
+};
+const TOWN: [number, number] = [8.6982, 76.8137];
+// Approximate spots for the place names this app already uses. Kacheri Jn, the bus stand,
+// the polytechnic, Alamcode and Chirayinkeezhu Road come from a geocoder; Moonnumukku is
+// hand-placed because the geocoder only knows a far-away namesake. Demo map only.
+const SPOTS: Record<string, [number, number]> = {
+    'Kacheri Jn, Attingal': [8.6985, 76.8136],
+    'Attingal Bus Stand': [8.6943, 76.8191],
+    'Govt Polytechnic College, Attingal': [8.6888, 76.8283],
+    'Moonnumukku': [8.7045, 76.8205],
+    'Alamcode': [8.6873, 76.8087],
+    'Chirayinkeezhu Road': [8.6966, 76.8129],
+};
+
+// A place name we do not know still gets a spot near the town instead of being dropped.
+function spotFor(loc: string): [number, number] {
+    const key = String(loc || '').trim();
+    if (SPOTS[key]) return SPOTS[key];
+    const lower = key.toLowerCase();
+    const near = Object.keys(SPOTS).find((k) => lower && (k.toLowerCase().indexOf(lower) >= 0 || lower.indexOf(k.toLowerCase()) >= 0));
+    if (near) return SPOTS[near];
+    let h = 0;
+    for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
+    return [TOWN[0] + ((h % 17) - 8) * 0.0011, TOWN[1] + ((Math.floor(h / 17) % 17) - 8) * 0.0011];
+}
+
+// One pin per place and type, with a count when several complaints share a spot.
+type Pin = { loc: string; type: string; lat: number; lon: number; n: number };
+function pinsFrom(reports: Report[]): Pin[] {
+    const out: Pin[] = [];
+    reports.forEach((r) => {
+        const spot = spotFor(r.loc);
+        const hit = out.find((p) => p.loc === r.loc && p.type === r.type);
+        if (hit) hit.n += 1;
+        else out.push({ loc: r.loc, type: r.type, lat: spot[0], lon: spot[1], n: 1 });
+    });
+    return out;
+}
+
+function esc(s: unknown): string {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+}
+
+// The fallback the panel shows until real tiles have painted: the town as a drawn diagram.
+function DotMap({ pins }: { pins: Pin[] }) {
+    const latMin = 8.678;
+    const latMax = 8.714;
+    const lonMin = 76.798;
+    const lonMax = 76.838;
+    const px = (lon: number) => ((lon - lonMin) / (lonMax - lonMin)) * 100;
+    const py = (lat: number) => 100 - ((lat - latMin) / (latMax - latMin)) * 100;
+    return <svg viewBox="0 0 100 100" style={{ width: '100%', height: 300, display: 'block', background: '#eef2f7' }} role="img" aria-label="Attingal complaint map, drawn diagram of the town">
+        <path d="M0 64 L100 52" stroke="#cbd5e1" strokeWidth="1.8" />
+        <path d="M40 0 L46 100" stroke="#cbd5e1" strokeWidth="1.8" />
+        <path d="M0 22 L100 32" stroke="#dde5ee" strokeWidth="1.2" />
+        <path d="M0 86 L100 78" stroke="#dde5ee" strokeWidth="1.2" />
+        <text x="50" y="97" textAnchor="middle" fontSize="3.2" fill="#94a3b8" fontWeight="700">ATTINGAL - DRAWN VIEW (MAP TILES UNAVAILABLE)</text>
+        {pins.map((p) => <g key={p.loc + '|' + p.type}>
+            <circle cx={px(p.lon)} cy={py(p.lat)} r={p.n > 1 ? 3.7 : 2.9} fill={TYPE_COLOR[p.type] || '#7c3aed'} stroke="#fff" strokeWidth="0.9" />
+            {p.n > 1 && <text x={px(p.lon)} y={py(p.lat) + 1.3} textAnchor="middle" fontSize="3" fill="#fff" fontWeight="800">{p.n}</text>}
+        </g>)}
+    </svg>;
+}
+
+function MuniMap({ reports }: { reports: Report[] }) {
+    const pins = useMemo(() => pinsFrom(reports), [reports]);
+    const [mode, setMode] = useState<'dots' | 'map'>('dots');
+    const box = useRef<HTMLDivElement | null>(null);
+    const map = useRef<any>(null);
+    const layer = useRef<any>(null);
+
+    useEffect(() => {
+        let dead = false;
+        const build = () => {
+            const L = (window as any).L;
+            if (dead || !L || !box.current || map.current) return;
+            try {
+                const m = L.map(box.current, { zoomControl: false, scrollWheelZoom: false });
+                m.setView(TOWN, 14);
+                const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' });
+                let shown = false;
+                tiles.on('load', () => { if (!dead && !shown) { shown = true; setMode('map'); } });
+                tiles.on('tileerror', () => { /* stay on the drawn diagram */ });
+                tiles.addTo(m);
+                map.current = m;
+                layer.current = L.layerGroup().addTo(m);
+            } catch {
+                setMode('dots');
+            }
+        };
+        const w = window as any;
+        if (w.L) build();
+        else {
+            const css = document.createElement('link');
+            css.rel = 'stylesheet';
+            css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+            document.head.appendChild(css);
+            const js = document.createElement('script');
+            js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+            js.async = true;
+            js.onload = () => { if (!dead) build(); };
+            document.head.appendChild(js);
+        }
+        return () => { dead = true; };
+    }, []);
+
+    useEffect(() => {
+        const L = (window as any).L;
+        const m = map.current;
+        const g = layer.current;
+        if (!L || !m || !g) return;
+        g.clearLayers();
+        pins.forEach((p) => {
+            const size = p.n > 1 ? 30 : 24;
+            const icon = L.divIcon({
+                className: '',
+                html: '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + (TYPE_COLOR[p.type] || '#7c3aed') + ';color:#fff;display:flex;align-items:center;justify-content:center;font:800 12px system-ui;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.35)">' + (p.n > 1 ? p.n : '') + '</div>',
+                iconSize: [size, size],
+                iconAnchor: [size / 2, size / 2],
+            });
+            L.marker([p.lat, p.lon], { icon, title: p.loc })
+                .addTo(g)
+                .bindPopup('<b>' + esc(p.type) + '</b><br/>' + esc(p.loc) + (p.n > 1 ? '<br/>' + p.n + ' complaints' : ''));
+        });
+        if (mode === 'map') setTimeout(() => { try { m.invalidateSize(); } catch { /* ignore */ } }, 60);
+    }, [pins, mode]);
+
+    return <div style={{ position: 'relative', height: 300, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--line)' }}>
+        <div ref={box} style={{ position: 'absolute', inset: 0, zIndex: 1 }} />
+        {mode !== 'map' && <div style={{ position: 'absolute', inset: 0, zIndex: 2 }}><DotMap pins={pins} /></div>}
+    </div>;
+}
+
+// Numbers here are counted from the complaints on this dashboard. Anything that cannot be
+// counted honestly says so in words instead of showing a made-up figure.
+function MuniImpact({ reports }: { reports: Report[] }) {
+    const byType = TYPES.map((t) => ({ t, n: reports.filter((r) => r.type === t).length }));
+    const most = Math.max(1, ...byType.map((b) => b.n));
+    const when = (r: Report) => (typeof r.at === 'string' ? new Date(r.at).getTime() : NaN);
+    const dated = reports.filter((r) => !isNaN(when(r)));
+    const day = 86400000;
+    const now = Date.now();
+    const thisWeek = dated.filter((r) => now - when(r) <= 7 * day).length;
+    const lastWeek = dated.filter((r) => { const age = now - when(r); return age > 7 * day && age <= 14 * day; }).length;
+    const timed = dated.filter((r) => r.status === 'fixed' && typeof r.fixedAt === 'string' && !isNaN(new Date(r.fixedAt as string).getTime()));
+    const avgH = timed.length
+        ? timed.reduce((a, r) => a + (new Date(r.fixedAt as string).getTime() - when(r)), 0) / timed.length / 3600000
+        : null;
+    const diff = thisWeek - lastWeek;
+
+    return <div>
+        <div style={{ display: 'grid', gap: 6 }}>
+            {byType.map((b) => <div key={b.t} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ width: 92, fontSize: 11.5, fontWeight: 700, color: '#475569' }}>{b.t}</span>
+                <span style={{ flex: 1, height: 9, borderRadius: 999, background: '#eef2f7', overflow: 'hidden' }}>
+                    <i style={{ display: 'block', height: '100%', width: `${(b.n / most) * 100}%`, background: TYPE_COLOR[b.t], borderRadius: 999 }} />
+                </span>
+                <b style={{ fontSize: 12.5, color: '#0b1220', minWidth: 16, textAlign: 'right' }}>{b.n}</b>
+            </div>)}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
+            <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12, padding: '8px 10px' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>Filed this week</span>
+                <b style={{ display: 'block', fontSize: 20, color: '#0b1220' }}>{thisWeek}</b>
+                <small style={{ fontSize: 11, color: '#64748b' }}>last week {lastWeek}{diff === 0 ? '' : diff > 0 ? ` (+${diff})` : ` (${diff})`}</small>
+            </div>
+            <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12, padding: '8px 10px' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>Average time to fix</span>
+                <b style={{ display: 'block', fontSize: 20, color: '#0b1220' }}>{avgH === null ? 'Not measured yet' : `${avgH.toFixed(1)} h`}</b>
+                <small style={{ fontSize: 11, color: '#64748b' }}>
+                    {avgH === null
+                        ? 'POURA only starts timing a fix when it is marked fixed, so there is no honest average to show yet.'
+                        : `from ${timed.length} fixed complaint${timed.length === 1 ? '' : 's'}`}
+                </small>
+            </div>
+        </div>
+        <p className="poura-note" style={{ marginTop: 10, marginBottom: 0 }}>
+            Counted from the {reports.length} complaints on this dashboard. Week and time figures use the {dated.length} that carry a stored date; the built-in demo rows do not.
+        </p>
+    </div>;
+}
+
 export function App() {
     // Municipality session and services session are separate: one login never opens the other.
     const [muniSess, setMuniSess] = useState<Session | null>(() => readSession(MUNI_KEY));
@@ -480,8 +673,8 @@ export function App() {
     async function fixReport(r: Report) {
         if (r.status !== 'pending') return;
         const isDemoRow = START.some((d) => d.token === r.token);
-        setReports((prev) => prev.map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status } : x)));
-        writeCache(readCache().map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status } : x)));
+        setReports((prev) => prev.map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status, fixedAt: new Date().toISOString() } : x)));
+        writeCache(readCache().map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status, fixedAt: new Date().toISOString() } : x)));
         if (tracked && tracked.token === r.token) setTracked({ ...tracked, status: 'fixed' });
         setToast(`${r.token} Fixed aakki.`);
         if (isDemoRow) return; // demo rows live on this phone only
@@ -945,6 +1138,28 @@ export function App() {
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
+                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            Complaint Map - Attingal
+                            <span className="poura-tag wait" style={{ marginTop: 0 }}>DEMO MAP</span>
+                        </h2>
+                        <p className="poura-sub" style={{ marginTop: -4 }}>Every complaint on this dashboard, placed at its location. Positions are approximate, for the stage demo.</p>
+                        <MuniMap reports={reports} />
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                            {TYPES.map((t) => <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700, color: '#475569' }}>
+                                <i style={{ width: 10, height: 10, borderRadius: 999, background: TYPE_COLOR[t], display: 'inline-block' }} />{t}
+                            </span>)}
+                        </div>
+                    </section>
+                    <section className="poura-panel">
+                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            POURA Impact
+                            <span className="poura-tag wait" style={{ marginTop: 0 }}>DEMO</span>
+                        </h2>
+                        <MuniImpact reports={reports} />
+                    </section>
+                </div>
+                <div className="poura-cols">
+                    <section className="poura-panel">
                         <h2 className="poura-h">Complaints</h2>
                         <div className="poura-chips" role="tablist" aria-label="Filter complaints">
                             {([['all', 'Total'], ['pending', 'Pending'], ['fixed', 'Fixed']] as [string, string][]).map(([k, l]) =>
@@ -968,4 +1183,4 @@ export function App() {
             <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;
-                            }
+}

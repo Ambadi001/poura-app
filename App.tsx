@@ -415,6 +415,20 @@ function MuniMap({ reports }: { reports: Report[] }) {
 
 // Numbers here are counted from the complaints on this dashboard. Anything that cannot be
 // counted honestly says so in words instead of showing a made-up figure.
+// Average fix time in words a person would say out loud: minutes under an hour,
+// hours after that, days after a day. Never "0.0 h" for a fix that took seconds.
+function fixTime(hours: number): string {
+    const mins = hours * 60;
+    if (mins < 1) return 'under 1 min';
+    if (mins < 60) return Math.round(mins) + ' min';
+    if (hours < 24) {
+        const h = Math.round(hours * 10) / 10;
+        return (Number.isInteger(h) ? h.toFixed(0) : h.toFixed(1)) + ' h';
+    }
+    const d = Math.round((hours / 24) * 10) / 10;
+    return (Number.isInteger(d) ? d.toFixed(0) : d.toFixed(1)) + (d === 1 ? ' day' : ' days');
+}
+
 function MuniImpact({ reports }: { reports: Report[] }) {
     const byType = TYPES.map((t) => ({ t, n: reports.filter((r) => r.type === t).length }));
     const most = Math.max(1, ...byType.map((b) => b.n));
@@ -448,7 +462,7 @@ function MuniImpact({ reports }: { reports: Report[] }) {
             </div>
             <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12, padding: '8px 10px' }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>Average time to fix</span>
-                <b style={{ display: 'block', fontSize: 20, color: '#0b1220' }}>{avgH === null ? 'Not measured yet' : `${avgH.toFixed(1)} h`}</b>
+                <b style={{ display: 'block', fontSize: 20, color: '#0b1220' }}>{avgH === null ? 'Not measured yet' : fixTime(avgH)}</b>
                 <small style={{ fontSize: 11, color: '#64748b' }}>
                     {avgH === null
                         ? 'POURA only starts timing a fix when it is marked fixed, so there is no honest average to show yet.'

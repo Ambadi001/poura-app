@@ -286,7 +286,7 @@ function spotFor(loc: string): [number, number] {
 }
 
 // One pin per place and type, with a count when several complaints share a spot.
-type Pin = { loc: string; type: string; lat: number; lon: number; n: number };
+type Pin = { loc: string; type: string; lat: number; lon: number; n: number; vx?: number; vy?: number };
 function pinsFrom(reports: Report[]): Pin[] {
     const out: Pin[] = [];
     reports.forEach((r) => {
@@ -294,6 +294,27 @@ function pinsFrom(reports: Report[]): Pin[] {
         const hit = out.find((p) => p.loc === r.loc && p.type === r.type);
         if (hit) hit.n += 1;
         else out.push({ loc: r.loc, type: r.type, lat: spot[0], lon: spot[1], n: 1 });
+    });
+    // One place can carry more than one kind of complaint (Kacheri Jn has three). Those pins
+    // would sit exactly on top of each other and hide each other on stage, so fan them out on
+    // a small ring around the spot. 0.0026 degrees is about 290 m, roughly 29 px at zoom 14.
+    const bySpot: Record<string, Pin[]> = {};
+    out.forEach((p) => {
+        const key = p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
+        (bySpot[key] = bySpot[key] || []).push(p);
+    });
+    Object.keys(bySpot).forEach((key) => {
+        const list = bySpot[key];
+        if (list.length < 2) return;
+        list.forEach((p, i) => {
+            const a = (Math.PI * 2 * i) / list.length - Math.PI / 2;
+            p.lat += Math.sin(a) * 0.0026;
+            p.lon += Math.cos(a) * 0.0026;
+            // The drawn view uses its own 100-unit box: 0.04 degrees of longitude across it,
+            // so the same ring is about 6.5 units there.
+            p.vx = Math.cos(a) * 6.5;
+            p.vy = Math.sin(a) * 6.5;
+        });
     });
     return out;
 }
@@ -317,8 +338,8 @@ function DotMap({ pins }: { pins: Pin[] }) {
         <path d="M0 86 L100 78" stroke="#dde5ee" strokeWidth="1.2" />
         <text x="50" y="97" textAnchor="middle" fontSize="3.2" fill="#94a3b8" fontWeight="700">ATTINGAL - DRAWN VIEW (MAP TILES UNAVAILABLE)</text>
         {pins.map((p) => <g key={p.loc + '|' + p.type}>
-            <circle cx={px(p.lon)} cy={py(p.lat)} r={p.n > 1 ? 3.7 : 2.9} fill={TYPE_COLOR[p.type] || '#7c3aed'} stroke="#fff" strokeWidth="0.9" />
-            {p.n > 1 && <text x={px(p.lon)} y={py(p.lat) + 1.3} textAnchor="middle" fontSize="3" fill="#fff" fontWeight="800">{p.n}</text>}
+            <circle cx={px(p.lon) + (p.vx || 0)} cy={py(p.lat) + (p.vy || 0)} r={p.n > 1 ? 3.7 : 2.9} fill={TYPE_COLOR[p.type] || '#7c3aed'} stroke="#fff" strokeWidth="0.9" />
+            {p.n > 1 && <text x={px(p.lon) + (p.vx || 0)} y={py(p.lat) + (p.vy || 0) + 1.3} textAnchor="middle" fontSize="3" fill="#fff" fontWeight="800">{p.n}</text>}
         </g>)}
     </svg>;
 }
@@ -372,7 +393,7 @@ function MuniMap({ reports }: { reports: Report[] }) {
         if (!L || !m || !g) return;
         g.clearLayers();
         pins.forEach((p) => {
-            const size = p.n > 1 ? 30 : 24;
+            const size = p.n > 1 ? 28 : 22;
             const icon = L.divIcon({
                 className: '',
                 html: '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + (TYPE_COLOR[p.type] || '#7c3aed') + ';color:#fff;display:flex;align-items:center;justify-content:center;font:800 12px system-ui;border:2px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.35)">' + (p.n > 1 ? p.n : '') + '</div>',
@@ -1183,4 +1204,4 @@ export function App() {
             <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;
-}
+                    }

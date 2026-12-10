@@ -53,6 +53,9 @@ type Rec = {
     time: string;
     at: string;
     photo?: string;
+    // Set when a complaint is marked fixed, so the dashboard can report a real average
+    // resolution time. Older fixed rows have no value and are left out of that average.
+    fixedAt?: string;
 };
 type SvcRec = {
     token: string;
@@ -400,7 +403,9 @@ export default async function handler(req: any, res: any) {
                 const i = doc.reports.findIndex((r) => r.token === token);
                 if (i < 0) return res.status(404).json({ ok: false, error: 'not_found' });
                 const reports = doc.reports.slice();
-                reports[i] = { ...reports[i], status };
+                reports[i] = status === 'fixed'
+                    ? { ...reports[i], status, fixedAt: new Date().toISOString() }
+                    : { ...reports[i], status, fixedAt: undefined };
                 try {
                     await writeSnapshot({ ...doc, seq: doc.seq + 1, reports });
                     await tidy(older);

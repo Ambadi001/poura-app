@@ -1240,7 +1240,7 @@ export function App() {
                         <h2 className="poura-h">Complaints</h2>
                         <div className="poura-chips" role="tablist" aria-label="Filter complaints">
                             {([['all', 'Total'], ['pending', 'Pending'], ['fixed', 'Fixed']] as [string, string][]).map(([k, l]) =>
-                                <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k as 'all' | 'pending' | 'fixed')}>{l} {k === 'all' ? reports.length : reports.filter((r) => r.status === k).length}</button>)}
+                                <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k as 'all' | 'pending' | 'fixed')}>{l}</button>)}
                         </div>
                         {dashList.length ? dashList : <p className="poura-sub">Ee filter il complaint illa.</p>}
                         {toast && <div className="poura-toast" role="status">{toast}</div>}

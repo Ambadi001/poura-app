@@ -919,8 +919,8 @@ export function App() {
                 <h1 className="poura-hero-name">{BRAND_TAG}.</h1>
                 <p className="poura-lead">Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Oru photo edukku, report cheyya - Municipality direct aayi kanum.</p>
                 <div className="poura-cta">
-                    <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />Ippo Report Cheyya</button>
-                    <button type="button" className="poura-btn ghost" onClick={() => go('track')}>Complaint Track Cheyya<Icon name="arrow" size={16} /></button>
+                    <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />Ivide Report Cheyya</button>
+                    <button type="button" className="poura-btn ghost" onClick={() => go('track')}>Complaint Track Cheyyaam<Icon name="arrow" size={16} /></button>
                 </div>
                 <div className="poura-hstats">
                     <div><b>{total}</b><span>Total Reports</span></div>

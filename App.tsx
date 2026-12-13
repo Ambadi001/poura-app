@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LANGS, LANG_KEY, readLang, setLang, tr, tr3, type Lang } from './lang';
 import logoIcon from './5-logo-icon.png';
 
 // The brand lives in exactly two lines: change them to rename the app everywhere.
@@ -13,7 +14,7 @@ type Reward = { cost: number; title: string; where: string; icon: string };
 type SvcStatus = 'new' | 'assigned' | 'completed';
 type SvcReq = { token: string; provider: string; trade: string; note: string; loc: string; when: string; status: SvcStatus; time: string; at?: string };
 const REWARDS: Reward[] = [
-    { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile chaya kada', icon: 'cup' },
+    { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile chaya kadayil ninnu', icon: 'cup' },
     { cost: 100, title: 'Oru Porotta + Beef FREE', where: 'Partner hotel, Attingal', icon: 'food' },
     { cost: 200, title: 'Movie Ticket Discount', where: 'Partner theatre', icon: 'ticket' },
 ];
@@ -232,17 +233,17 @@ function Item({ r, detail, onFix, dupes }: { r: Report; detail?: boolean; onFix?
             <div className="poura-item-top"><b>{r.type}</b><span className="poura-token">{r.token}</span></div>
             <div className="poura-item-meta"><Icon name="pin" size={13} />{r.loc}<span className="poura-dot" />{r.time}</div>
             <div className="poura-item-desc">{r.desc}</div>
-            {!fixed && dupes && dupes > 1 ? <div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', marginTop: 3 }}>{dupes} per also report cheythittundu</div> : null}
+            {!fixed && dupes && dupes > 1 ? <div style={{ fontSize: 12, fontWeight: 700, color: '#b45309', marginTop: 3 }}>{dupes} {tr('per also report cheythittundu')}</div> : null}
             {r.photo && <img src={r.photo} alt={`Photo - ${r.type}`} style={{ display: 'block', width: '100%', maxWidth: 240, marginTop: 7, borderRadius: 10, border: '1px solid #e5eaf2' }} />}
             <span className={`poura-tag ${fixed ? 'done' : 'wait'}`}>
                 <Icon name={fixed ? 'check' : 'clock'} size={12} />
                 {fixed ? (detail ? 'FIXED - Work Kazhinju' : 'FIXED') : (detail ? 'PENDING - Municipality Kandittu Undu' : 'PENDING')}
             </span>
-            {onFix && !fixed && <button type="button" onClick={() => onFix(r)} style={{ marginTop: 8, minHeight: 32, padding: '5px 14px', borderRadius: 999, border: 0, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}>Fix Aakku</button>}
+            {onFix && !fixed && <button type="button" onClick={() => onFix(r)} style={{ marginTop: 8, minHeight: 32, padding: '5px 14px', borderRadius: 999, border: 0, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer' }}>{tr("Fix Aakku")}</button>}
             {detail && <div className="poura-steps">
-                <div className="poura-step on"><i />Reported</div>
-                <div className="poura-step on"><i />Municipality Kandu</div>
-                <div className={`poura-step ${fixed ? 'on' : ''}`}><i />Fixed</div>
+                <div className="poura-step on"><i />{tr("Reported")}</div>
+                <div className="poura-step on"><i />{tr("Municipality Kandu")}</div>
+                <div className={`poura-step ${fixed ? 'on' : ''}`}><i />{tr("Fixed")}</div>
             </div>}
         </div>
     </div>;
@@ -253,7 +254,7 @@ function Item({ r, detail, onFix, dupes }: { r: Report; detail?: boolean; onFix?
 function Brand({ tone = 'light', size = 'sm', sub }: { tone?: 'light' | 'dark'; size?: 'sm' | 'lg'; sub?: string }) {
     return <span className={`poura-brandmark ${size === 'lg' ? 'lg' : 'sm'} ${tone === 'dark' ? 'on-dark' : ''}`}>
         <span className="poura-brandmark-ic"><img src={logoIcon} alt="" /></span>
-        <span className="poura-brandmark-tx"><b>{BRAND}</b><small>{sub || BRAND_TAG}</small></span>
+        <span className="poura-brandmark-tx"><b>{BRAND}</b><small>{tr(sub || BRAND_TAG)}</small></span>
     </span>;
 }
 
@@ -484,7 +485,7 @@ function MuniImpact({ reports }: { reports: Report[] }) {
     return <div>
         <div style={{ display: 'grid', gap: 6 }}>
             {byType.map((b) => <div key={b.t} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ width: 92, fontSize: 11.5, fontWeight: 700, color: '#475569' }}>{b.t}</span>
+                <span style={{ width: 92, fontSize: 11.5, fontWeight: 700, color: '#475569' }}>{tr(b.t)}</span>
                 <span style={{ flex: 1, height: 9, borderRadius: 999, background: '#eef2f7', overflow: 'hidden' }}>
                     <i style={{ display: 'block', height: '100%', width: `${(b.n / most) * 100}%`, background: TYPE_COLOR[b.t], borderRadius: 999 }} />
                 </span>
@@ -493,12 +494,12 @@ function MuniImpact({ reports }: { reports: Report[] }) {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>
             <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12, padding: '8px 10px' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>Filed this week</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>{tr("Filed this week")}</span>
                 <b style={{ display: 'block', fontSize: 20, color: '#0b1220' }}>{thisWeek}</b>
                 <small style={{ fontSize: 11, color: '#64748b' }}>last week {lastWeek}{diff === 0 ? '' : diff > 0 ? ` (+${diff})` : ` (${diff})`}</small>
             </div>
             <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 12, padding: '8px 10px' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>Average time to fix</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>{tr("Average time to fix")}</span>
                 <b style={{ display: 'block', fontSize: 20, color: '#0b1220' }}>{avgH === null ? 'Not measured yet' : fixTime(avgH)}</b>
                 <small style={{ fontSize: 11, color: '#64748b' }}>
                     {avgH === null
@@ -507,13 +508,14 @@ function MuniImpact({ reports }: { reports: Report[] }) {
                 </small>
             </div>
         </div>
-        <p className="poura-note" style={{ marginTop: 10, marginBottom: 0 }}>
-            Counted from the complaints on this dashboard. Week and time figures use only the ones that carry a stored date.
-        </p>
+        <p className="poura-note" style={{ marginTop: 10, marginBottom: 0 }}>{tr("Counted from the complaints on this dashboard. Week and time figures use only the ones that carry a stored date.")}</p>
     </div>;
 }
 
 export function App() {
+    const [lang, setLang] = useState<Lang>(readLang);
+    setLang(lang);
+    useEffect(() => { try { localStorage.setItem(LANG_KEY, lang); } catch { /* storage blocked */ } }, [lang]);
     // Municipality session and services session are separate: one login never opens the other.
     const [muniSess, setMuniSess] = useState<Session | null>(() => readSession(MUNI_KEY));
     const muniAdmin = !!muniSess;
@@ -535,9 +537,9 @@ export function App() {
                 pull('muni', s);
                 return;
             }
-            setMuniErr(r.status === 403 ? 'Ee email ku municipality access illa.' : 'Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+            setMuniErr(r.status === 403 ? tr('Ee email ku municipality access illa.') : tr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.'));
         } catch {
-            setMuniErr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+            setMuniErr(tr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.'));
         }
     }
     function muniLogout() {
@@ -564,9 +566,9 @@ export function App() {
                 pull('svc', s);
                 return;
             }
-            setSvcErr(r.status === 403 ? 'Ee email ku services access illa.' : 'Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+            setSvcErr(r.status === 403 ? tr('Ee email ku services access illa.') : tr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.'));
         } catch {
-            setSvcErr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.');
+            setSvcErr(tr('Server connect cheyyan pattunnilla. Onnu kazhinju try cheyya.'));
         }
     }
     function svcLogout() {
@@ -697,14 +699,14 @@ export function App() {
     const go = (t: Tab) => { setTab(t); setToast(''); window.scrollTo(0, 0); };
 
     async function submit() {
-        if (check === 'busy') { setToast('Photo check nadakkunnu, onnu kazhiyatte.'); return; }
+        if (check === 'busy') { setToast(tr('Photo check nadakkunnu, onnu kazhiyatte.')); return; }
         if (photo && check === 'idle') {
             const v = await photoVerdict(photo);
             setCheck(v);
-            if (v === 'off') { setToast('Ee photo civic problem aayi thonunnilla. Vere photo try cheyya.'); return; }
+            if (v === 'off') { setToast(tr('Ee photo civic problem aayi thonunnilla. Vere photo try cheyya.')); return; }
         }
-        if (photo && check === 'off') { setToast('Ee photo civic problem aayi thonunnilla. Vere photo try cheyya.'); return; }
-        const text = desc || 'Photo il kaanunna problem';
+        if (photo && check === 'off') { setToast(tr('Ee photo civic problem aayi thonunnilla. Vere photo try cheyya.')); return; }
+        const text = desc || tr3('Photo il kaanunna problem', 'Problem shown in the photo', 'ഫോട്ടോയിൽ കാണുന്ന പ്രശ്നം');
         let rec: Report | null = null;
         let sent = true;
         try {
@@ -732,8 +734,10 @@ export function App() {
         setDupe(withDemo([made, ...reports]).filter((x) => x.type === made.type && x.loc === made.loc && x.status === 'pending').length);
         const n = myReports + 1;
         setToast(sent
-            ? (n >= 10 && n % 10 === 0 ? `Success! Token: ${made.token} | +10 Coins | Oru Maram nadum!` : `Success! Token: ${made.token} | +10 Coins!`)
-            : `Token: ${made.token} | Server ilekku pokunnilla, ithu ee phone il mathram save aayi.`);
+            ? (n >= 10 && n % 10 === 0
+                ? tr3(`Success! Token: ${made.token} | +10 Coins | Oru Maram nadum!`, `Submitted! Token: ${made.token} | +10 Coins | One tree planted!`, `സബ്മിറ്റ് ചെയ്തു! ടോക്കൺ: ${made.token} | +10 കോയിൻസ് | ഒരു മരം നട്ടു!`)
+                : tr3(`Success! Token: ${made.token} | +10 Coins!`, `Submitted! Token: ${made.token} | +10 Coins!`, `സബ്മിറ്റ് ചെയ്തു! ടോക്കൺ: ${made.token} | +10 കോയിൻസ്!`))
+            : tr3(`Token: ${made.token} | Server ilekku pokunnilla, ithu ee phone il mathram save aayi.`, `Token: ${made.token} | Could not reach the server, saved on this phone only.`, `ടോക്കൺ: ${made.token} | സെർവറിൽ എത്തിയില്ല, ഈ ഫോണിൽ മാത്രം സേവ് ചെയ്തു.`));
         setDesc('');
         setPhoto(null);
         setAutoType(null);
@@ -752,7 +756,7 @@ export function App() {
         setReports((prev) => prev.map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status, fixedAt: new Date().toISOString() } : x)));
         writeCache(readCache().map((x) => (x.token === r.token ? { ...x, status: 'fixed' as Status, fixedAt: new Date().toISOString() } : x)));
         if (tracked && tracked.token === r.token) setTracked({ ...tracked, status: 'fixed' });
-        setToast(`${r.token} Fixed aakki.`);
+        setToast(tr3(`${r.token} marked fixed.`, `${r.token} marked fixed.`, `${r.token} പരിഹരിച്ചു എന്ന് അടയാളപ്പെടുത്തി.`));
         if (isDemoRow) return; // demo rows live on this phone only
         try {
             const res = await fetch('/api/reports', {
@@ -762,7 +766,7 @@ export function App() {
             });
             if (!res.ok) throw new Error('fail');
         } catch {
-            setToast(`${r.token} ee phone il mathram fixed aayi. Server ilekku pokunnilla.`);
+            setToast(tr3(`${r.token} fixed on this phone only. Server not reached.`, `${r.token} fixed on this phone only. Server not reached.`, `${r.token} ഈ ഫോണിൽ മാത്രം പരിഹരിച്ചു. സെർവറിൽ എത്തിയില്ല.`));
         }
     }
     const [svcProvider, setSvcProvider] = useState<Provider | null>(null);
@@ -774,7 +778,7 @@ export function App() {
 
     async function sendService() {
         if (!svcProvider || svcBusy) return;
-        if (!svcNote.trim()) { setToast('Problem onnu ezhuthu, appo request provider ku pokum.'); return; }
+        if (!svcNote.trim()) { setToast(tr('Problem onnu ezhuthu, appo request provider ku pokum.')); return; }
         setSvcBusy(true);
         try {
             const r = await fetch('/api/reports', {
@@ -796,9 +800,9 @@ export function App() {
             writeReqCache([rec, ...readReqCache().filter((x) => x.token !== rec.token)]);
             setSvcRef(rec.token);
             setSvcNote('');
-            setToast(`Request poyi! Reference ${rec.token}.`);
+            setToast(tr3(`Request poyi! Reference ${rec.token}.`, `Request sent! Reference ${rec.token}.`, `റിവസ്റ്റ് പോയി! റഫറൻസ് ${rec.token}.`));
         } catch {
-            setToast('Server ilekku pokunnilla. Onnu kazhinju try cheyya.');
+            setToast(tr('Server ilekku pokunnilla. Onnu kazhinju try cheyya.'));
         } finally {
             setSvcBusy(false);
         }
@@ -842,7 +846,7 @@ export function App() {
         if (points < r.cost) return;
         const c = 'POURA-' + (4200 + Math.floor(Math.random() * 800));
         setPoints(points - r.cost);
-        setCode(`${r.title} - Code ${c}. Kadayil ee code kaanikku (demo).`);
+        setCode(`${tr(r.title)} - Code ${c}. Kadayil ee code kaanikku (demo).`);
     }
     function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
         const f = e.target.files?.[0];
@@ -907,26 +911,29 @@ export function App() {
                     <Brand tone="dark" sub="Attingal Municipality" />
                 </div>
                 <nav className="poura-nav" role="tablist">
-                    {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t || (t === 'services' && tab === 'svcdash')} className={tab === t || (t === 'services' && tab === 'svcdash') ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{l}</span></button>)}
+                    {tabs.map(([t, l]) => <button key={t} type="button" role="tab" aria-selected={tab === t || (t === 'services' && tab === 'svcdash')} className={tab === t || (t === 'services' && tab === 'svcdash') ? 'active' : ''} onClick={() => go(t)}><Icon name={t} size={18} /><span>{tr(l)}</span></button>)}
                 </nav>
-                <div className="poura-pts" onClick={() => go('rewards')}><Icon name="coin" size={16} />{points}<small>coins</small></div>
+                <div className="poura-lang" role="group" aria-label="Language">
+                    {LANGS.map(([k, l]) => <button key={k} type="button" className={lang === k ? 'on' : ''} aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}
+                </div>
+                <div className="poura-pts" onClick={() => go('rewards')}><Icon name="coin" size={16} />{points}<small>{tr("coins")}</small></div>
             </div>
         </header>
 
         {tab === 'home' && <section className="poura-hero">
             <div className="poura-hero-in">
-                <span className="poura-live"><i />LIVE • ATTINGAL</span>
+                <span className="poura-live"><i />{tr("LIVE • ATTINGAL")}</span>
                 <h1 className="poura-hero-name">{BRAND_TAG}.</h1>
-                <p className="poura-lead">Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Oru photo edukku, report cheyya - Municipality direct aayi kanum.</p>
+                <p className="poura-lead">{tr("Road il kuzhy, kettu poya street light, waste koon, pottiya pipe. Oru photo edukku, report cheyya - Municipality direct aayi kanum.")}</p>
                 <div className="poura-cta">
-                    <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />Ivide Report Cheyyaam</button>
-                    <button type="button" className="poura-btn ghost" onClick={() => go('track')}>Complaint Track Cheyyaam<Icon name="arrow" size={16} /></button>
+                    <button type="button" className="poura-btn primary" onClick={() => go('report')}><Icon name="report" size={18} />{tr("Ivide Report Cheyyaam")}</button>
+                    <button type="button" className="poura-btn ghost" onClick={() => go('track')}>{tr("Complaint Track Cheyyaam")}<Icon name="arrow" size={16} /></button>
                 </div>
                 <div className="poura-hstats">
-                    <div><b>{total}</b><span>Total Reports</span></div>
-                    <div><b>{fixed}</b><span>Fixed</span></div>
-                    <div><b>{pending}</b><span>Pending</span></div>
-                    <div><b>{rate}%</b><span>Fix Rate</span></div>
+                    <div><b>{total}</b><span>{tr("Total Reports")}</span></div>
+                    <div><b>{fixed}</b><span>{tr("Fixed")}</span></div>
+                    <div><b>{pending}</b><span>{tr("Pending")}</span></div>
+                    <div><b>{rate}%</b><span>{tr("Fix Rate")}</span></div>
                 </div>
             </div>
         </section>}
@@ -934,83 +941,85 @@ export function App() {
         <main className="poura-main">
             {tab === 'home' && <>
                 <section className="poura-sec">
-                    <h2 className="poura-h">Engane Work Cheyyum</h2>
+                    <h2 className="poura-h">{tr("Engane Work Cheyyum")}</h2>
                     <div className="poura-how">
-                        {STEPS.map(([n, t, d]) => <div className="poura-how-c" key={n}><span>{n}</span><b>{t}</b><p>{d}</p></div>)}
+                        {STEPS.map(([n, t, d]) => <div className="poura-how-c" key={n}><span>{n}</span><b>{tr(t)}</b><p>{tr(d)}</p></div>)}
                     </div>
                 </section>
                 <section className="poura-sec">
-                    <h2 className="poura-h">Entha Report Cheyyam</h2>
+                    <h2 className="poura-h">{tr("Entha Report Cheyyam")}</h2>
                     <div className="poura-types">
-                        {TYPES.map((t) => <button type="button" key={t} className="poura-type-c" onClick={() => { setType(t); go('report'); }}><span className="poura-type-ic"><Icon name={t} size={26} /></span><b>{t}</b></button>)}
+                        {TYPES.map((t) => <button type="button" key={t} className="poura-type-c" onClick={() => { setType(t); go('report'); }}><span className="poura-type-ic"><Icon name={t} size={26} /></span><b>{tr(t)}</b></button>)}
                     </div>
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
-                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            Attingal il Ippo Nadakkunnathu
-                            <span className="poura-tag wait" style={{ marginTop: 0 }}>Sample data</span>
+                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{tr("Attingal il Ippo Nadakkunnathu")}<span className="poura-tag wait" style={{ marginTop: 0 }}>{tr("Sample data")}</span>
                         </h2>
                         {list.slice(0, 5)}
                     </section>
                     <section className="poura-panel poura-points">
-                        <span className="poura-badge"><Icon name="coin" size={14} />POURA Coins</span>
+                        <span className="poura-badge"><Icon name="coin" size={14} />{tr("POURA Coins")}</span>
                         <div className="poura-big">{points}</div>
-                        <p>Report cheythal +10 Coins. Fix aayal +50 Coins. Coins kodukku local kadayil free chaya, porotta, movie offer.</p>
+                        <p>{tr("Report cheythal +10 Coins. Fix aayal +50 Coins. Coins kodukku local kadayil free chaya, porotta, movie offer.")}</p>
                         <div className="poura-bar"><i style={{ width: `${Math.min(100, (points / 200) * 100)}%` }} /></div>
-                        <small>{points >= 200 ? 'Ellaa rewards unlock aayi!' : `Adutha reward: ${(REWARDS.find((r) => points < r.cost) as Reward).title} (${(REWARDS.find((r) => points < r.cost) as Reward).cost - points} coins koodi)`}</small>
-                        <button type="button" className="poura-btn ghost wide" onClick={() => go('rewards')}>Rewards Kaanu<Icon name="arrow" size={16} /></button>
+                        <small>{points >= 200
+                            ? tr('Ellaa rewards unlock aayi!')
+                            : tr3(`Adutha reward: ${(REWARDS.find((r) => points < r.cost) as Reward).title} (${(REWARDS.find((r) => points < r.cost) as Reward).cost - points} coins koodi)`,
+                                `Next reward: ${tr((REWARDS.find((r) => points < r.cost) as Reward).title)} (${(REWARDS.find((r) => points < r.cost) as Reward).cost - points} coins to go)`,
+                                `അടുത്ത റിവാർഡ്: ${tr((REWARDS.find((r) => points < r.cost) as Reward).title)} (${(REWARDS.find((r) => points < r.cost) as Reward).cost - points} കോയിൻസ് കൂടി)`)}</small>
+                        <button type="button" className="poura-btn ghost wide" onClick={() => go('rewards')}>{tr("Rewards Kaanu")}<Icon name="arrow" size={16} /></button>
                     </section>
                 </div>
             </>}
 
             {tab === 'report' && <div className="poura-cols poura-cols-r">
                 <section className="poura-panel">
-                    <h2 className="poura-h">Puthiya Problem Report Cheyya</h2>
-                    <p className="poura-sub">Photo edukku, Type select cheyya, Submit cheyya. 10 Second mathi.</p>
-                    <div className="poura-label"><span>1</span>Select Problem Type</div>
+                    <h2 className="poura-h">{tr("Puthiya Problem Report Cheyya")}</h2>
+                    <p className="poura-sub">{tr("Photo edukku, Type select cheyya, Submit cheyya. 10 Second mathi.")}</p>
+                    <div className="poura-label"><span>1</span>{tr("Select Problem Type")}</div>
                     <div className="poura-grid">
-                        {TYPES.map((t) => <button key={t} type="button" className={`poura-opt ${type === t ? 'active' : ''}`} onClick={() => setType(t)}><Icon name={t} size={26} /><b>{t}</b></button>)}
+                        {TYPES.map((t) => <button key={t} type="button" className={`poura-opt ${type === t ? 'active' : ''}`} onClick={() => setType(t)}><Icon name={t} size={26} /><b>{tr(t)}</b></button>)}
                     </div>
-                    <label className="poura-label" htmlFor="poura-loc"><span>2</span>Location</label>
+                    <label className="poura-label" htmlFor="poura-loc"><span>2</span>{tr("Location")}</label>
                     <select id="poura-loc" className="poura-field" value={loc} onChange={(e) => setLoc(e.target.value)}>
                         {LOCS.map((l) => <option key={l}>{l}</option>)}
                     </select>
-                    <div className="poura-label"><span>3</span>Photo</div>
+                    <div className="poura-label"><span>3</span>{tr("Photo")}</div>
                     <label className="poura-upload">
                         <Icon name="upload" size={26} />
-                        <b>Photo Edukku / Upload Cheyya</b>
+                        <b>{tr("Photo Edukku / Upload Cheyya")}</b>
                         <input type="file" accept="image/*" onChange={onPhoto} />
                         {photo && <img className="show" src={photo} alt="Selected problem" />}
                     </label>
-                    {photo && check === 'busy' && <p className="poura-note" role="status">Photo check aakunnu...</p>}
+                    {photo && check === 'busy' && <p className="poura-note" role="status">{tr("Photo check aakunnu...")}</p>}
                     {photo && check === 'ok' && (autoType && type === autoType
                         ? <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>Photo il ninnu: {autoType}. Maattan venamenkil type maattoo.</p>
-                        : <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>Photo kollaam</p>)}
+                        : <p className="poura-note" style={{ color: '#0f766e', fontWeight: 600 }}>{tr("Photo kollaam")}</p>)}
                     {check === 'off' && <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
-                        <b style={{ color: '#b91c1c', fontSize: 13 }}>Ee photo upayogikkaan pattilla.</b>
-                        <p style={{ color: '#7f1d1d', fontSize: 13, margin: '4px 0 8px' }}>Road, waste, vellam, street light polulla civic problem photo mathram iedu. Vere photo try cheyya.</p>
-                        <button type="button" style={{ minHeight: 34, padding: '0 14px', borderRadius: 999, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={() => { setPhoto(null); setCheck('idle'); setAutoType(null); }}>Vere photo iedu</button>
+                        <b style={{ color: '#b91c1c', fontSize: 13 }}>{tr("Ee photo upayogikkaan pattilla.")}</b>
+                        <p style={{ color: '#7f1d1d', fontSize: 13, margin: '4px 0 8px' }}>{tr("Road, waste, vellam, street light polulla civic problem photo mathram iedu. Vere photo try cheyya.")}</p>
+                        <button type="button" style={{ minHeight: 34, padding: '0 14px', borderRadius: 999, border: '1px solid #fca5a5', background: '#fff', color: '#b91c1c', fontWeight: 700, fontSize: 13, cursor: 'pointer' }} onClick={() => { setPhoto(null); setCheck('idle'); setAutoType(null); }}>{tr("Vere photo iedu")}</button>
                     </div>}
-                    <div className="poura-label"><span>4</span>Vivaram</div>
-                    <textarea className="poura-field" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Cheriya vivaram... Eg: Kacheri Jn il valiya kuzhy, bike pokan pattunnilla" />
-                    <button type="button" className="poura-btn primary wide" onClick={submit}><Icon name="bolt" size={18} />Report Submit Cheyya</button>
+                    <div className="poura-label"><span>4</span>{tr("Vivaram")}</div>
+                    <textarea className="poura-field" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={tr("Cheriya vivaram... Eg: Kacheri Jn il valiya kuzhy, bike pokan pattunnilla")} />
+                    <button type="button" className="poura-btn primary wide" onClick={submit}><Icon name="bolt" size={18} />{tr("Report Submit Cheyya")}</button>
                     {toast && <div className="poura-toast" role="status">{toast}</div>}
-                    <p className="poura-note">Submit cheythal Municipality nu direct aayi pokum.</p>
+                    <p className="poura-note">{tr("Submit cheythal Municipality nu direct aayi pokum.")}</p>
                 </section>
                 <div>
                     {token && <section className="poura-panel poura-success">
                         <span className="poura-okic"><Icon name="check" size={30} /></span>
-                        <h2 className="poura-h">Report Success Aayi!</h2>
-                        <p>Ninte Token Number</p>
+                        <h2 className="poura-h">{tr("Report Success Aayi!")}</h2>
+                        <p>{tr("Ninte Token Number")}</p>
                         <div className="poura-bigtoken">{token}</div>
-                        <p>+10 POURA Points kitti!</p>
+                        <p>{tr("+10 POURA Points kitti!")}</p>
                         {dupe > 1 && <p className="poura-note" style={{ fontWeight: 700, color: '#b45309' }}>{dupe} per also report cheythittundu.</p>}
-                        <p className="poura-note">Status track cheyyan Track Tab il poyi Token Number nokku.</p>
-                        <button type="button" className="poura-btn primary wide" onClick={() => { setQuery(token); setTracked(undefined); go('track'); }}>Track Cheyya<Icon name="arrow" size={16} /></button>
+                        <p className="poura-note">{tr("Status track cheyyan Track Tab il poyi Token Number nokku.")}</p>
+                        <button type="button" className="poura-btn primary wide" onClick={() => { setQuery(token); setTracked(undefined); go('track'); }}>{tr("Track Cheyya")}<Icon name="arrow" size={16} /></button>
                     </section>}
                     <section className="poura-panel">
-                        <h2 className="poura-h">Recent Reports</h2>
+                        <h2 className="poura-h">{tr("Recent Reports")}</h2>
                         {list.slice(0, 3)}
                     </section>
                 </div>
@@ -1018,12 +1027,12 @@ export function App() {
 
             {tab === 'track' && <div className="poura-cols poura-cols-r">
                 <section className="poura-panel">
-                    <h2 className="poura-h">Ninte Complaint Track Cheyya</h2>
-                    <p className="poura-sub">Token Number kodukku, status ippo thanne kaanam.</p>
-                    <input className="poura-field" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') track(); }} placeholder="Token Number - Eg: ATR-129" />
-                    <button type="button" className="poura-btn primary wide" onClick={track}><Icon name="track" size={18} />Track Cheyya</button>
+                    <h2 className="poura-h">{tr("Ninte Complaint Track Cheyya")}</h2>
+                    <p className="poura-sub">{tr("Token Number kodukku, status ippo thanne kaanam.")}</p>
+                    <input className="poura-field" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') track(); }} placeholder={tr("Token Number - Eg: ATR-129")} />
+                    <button type="button" className="poura-btn primary wide" onClick={track}><Icon name="track" size={18} />{tr("Track Cheyya")}</button>
                     <div className="poura-result">
-                        {tracked === null && <p className="poura-err">Token kittiyilla. Eg: ATR-128 try cheyya.</p>}
+                        {tracked === null && <p className="poura-err">{tr("Token kittiyilla. Eg: ATR-128 try cheyya.")}</p>}
                         {tracked && <Item r={tracked} detail />}
                     </div>
                 </section>
@@ -1031,29 +1040,31 @@ export function App() {
 
             {tab === 'rewards' && <>
                 <section className="poura-points poura-rhero">
-                    <span className="poura-badge"><Icon name="coin" size={14} />POURA Coins</span>
+                    <span className="poura-badge"><Icon name="coin" size={14} />{tr("POURA Coins")}</span>
                     <div className="poura-big">{points}</div>
-                    <p>Oro report num 10 Coins. Complaint fix aayal +50 Coins. Coins kodukku Attingal ile kadakalil rewards edukku.</p>
+                    <p>{tr("Oro report num 10 Coins. Complaint fix aayal +50 Coins. Coins kodukku Attingal ile kadakalil rewards edukku.")}</p>
                 </section>
-                <h2 className="poura-h">Rewards - Coins Kodukku Edukku</h2>
+                <h2 className="poura-h">{tr("Rewards - Coins Kodukku Edukku")}</h2>
                 <div className="poura-rw">
                     {REWARDS.map((r) => <div key={r.cost} className={`poura-rw-c ${points >= r.cost ? 'open' : ''}`}>
                         <span className="poura-type-ic"><Icon name={r.icon} size={26} /></span>
-                        <b>{r.title}</b>
-                        <small>{r.where}</small>
+                        <b>{tr(r.title)}</b>
+                        <small>{tr(r.where)}</small>
                         <div className="poura-cost"><Icon name="coin" size={14} />{r.cost} Coins</div>
                         <button type="button" className="poura-btn primary" disabled={points < r.cost} onClick={() => redeem(r)}>{points >= r.cost ? 'Redeem Cheyya' : `${r.cost - points} coins koodi`}</button>
                     </div>)}
                 </div>
                 {code && <div className="poura-toast" role="status">{code}</div>}
-                <p className="poura-note">Partner kadakal sponsor cheyyunna offers aanu. Kadakkarku free advertising, repeat customers. Ellavarkkum win-win. (Demo rewards)</p>
+                <p className="poura-note">{tr("Partner kadakal sponsor cheyyunna offers aanu. Kadakkarku free advertising, repeat customers. Ellavarkkum win-win. (Demo rewards)")}</p>
                 <section className="poura-tree">
                     <span className="poura-treeic"><Icon name="tree" size={34} /></span>
                     <div>
-                        <h2 className="poura-h">Oru Report = Oru Maram</h2>
-                        <p>10 report cheythal ninte peril Attingal il oru maram nadum. Ente Maram.</p>
+                        <h2 className="poura-h">{tr("Oru Report = Oru Maram")}</h2>
+                        <p>{tr("10 report cheythal ninte peril Attingal il oru maram nadum. Ente Maram.")}</p>
                         <div className="poura-bar big light"><i style={{ width: `${(myReports % 10) * 10}%` }} /></div>
-                        <small>{myReports % 10} / 10 reports - {10 - (myReports % 10)} koodi aayal adutha maram. Nattathu: {Math.floor(myReports / 10)}</small>
+                        <small>{tr3(`${myReports % 10} / 10 reports - ${10 - (myReports % 10)} koodi aayal adutha maram. Nattathu: ${Math.floor(myReports / 10)}`,
+                        `${myReports % 10} / 10 reports - ${10 - (myReports % 10)} more for the next tree. Planted so far: ${Math.floor(myReports / 10)}`,
+                        `${myReports % 10} / 10 റിപ്പോർട്ട് - അടുത്ത മരത്തിന് ${10 - (myReports % 10)} കൂടി. ഇതുവരെ നട്ടത്: ${Math.floor(myReports / 10)}`)}</small>
                     </div>
                 </section>
             </>}
@@ -1061,16 +1072,16 @@ export function App() {
             {tab === 'services' && <>
                 <section className="poura-panel" style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between', marginBottom: 14 }}>
                     <div>
-                        <h2 className="poura-h" style={{ fontSize: 16, marginBottom: 2 }}>Service Dashboard</h2>
-                        <p className="poura-sub" style={{ margin: 0 }}>Provider jobs, fees - municipality complaints alla.</p>
+                        <h2 className="poura-h" style={{ fontSize: 16, marginBottom: 2 }}>{tr("Service Dashboard")}</h2>
+                        <p className="poura-sub" style={{ margin: 0 }}>{tr("Provider jobs, fees - municipality complaints alla.")}</p>
                     </div>
-                    <button type="button" className="poura-btn primary" style={{ flex: '0 0 auto', minHeight: 38, padding: '8px 14px', fontSize: 13 }} onClick={() => go('svcdash')}>Open</button>
+                    <button type="button" className="poura-btn primary" style={{ flex: '0 0 auto', minHeight: 38, padding: '8px 14px', fontSize: 13 }} onClick={() => go('svcdash')}>{tr("Open")}</button>
                 </section>
                 <section role="region" aria-label="Emergency services" style={{ background: '#fef2f2', border: '2px solid #dc2626', borderRadius: 16, padding: 10, marginBottom: 14 }}>
-                    <h2 className="poura-h" style={{ color: '#b91c1c', marginTop: 0, marginBottom: 8, fontSize: 16 }}>Emergency Services</h2>
+                    <h2 className="poura-h" style={{ color: '#b91c1c', marginTop: 0, marginBottom: 8, fontSize: 16 }}>{tr("Emergency Services")}</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
-                        {EMERGENCY.map((e) => <a key={e.phone} href={`tel:${e.phone}`} aria-label={`Call ${e.name} ${e.phone}`} style={{ background: '#dc2626', color: '#fff', textDecoration: 'none', borderRadius: 12, padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                            <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}><b style={{ fontSize: 13 }}>{e.name}</b><small style={{ fontSize: 11, opacity: .9 }}>Tap to call</small></span>
+                        {EMERGENCY.map((e) => <a key={e.phone} href={`tel:${e.phone}`} aria-label={`Call ${tr(e.name)} ${e.phone}`} style={{ background: '#dc2626', color: '#fff', textDecoration: 'none', borderRadius: 12, padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}><b style={{ fontSize: 13 }}>{tr(e.name)}</b><small style={{ fontSize: 11, opacity: .9 }}>{tr("Tap to call")}</small></span>
                             <b style={{ fontSize: 20 }}>{e.phone}</b>
                         </a>)}
                     </div>
@@ -1084,85 +1095,85 @@ export function App() {
                             <small style={{ fontSize: 11.5, color: '#64748b' }}>{p.area} - {p.hours}</small>
                             <small style={{ fontSize: 12, color: '#b45309', fontWeight: 700 }}>{p.phone} <span style={{ fontSize: 10, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '1px 6px' }}>demo</span></small>
                         </span>
-                        <button type="button" className="poura-btn primary" style={{ flex: '0 0 auto', minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => { setSvcProvider(p); setSvcRef(''); setSvcNote(''); setToast(''); }}>Request Cheyya</button>
+                        <button type="button" className="poura-btn primary" style={{ flex: '0 0 auto', minHeight: 34, padding: '6px 12px', fontSize: 12.5 }} onClick={() => { setSvcProvider(p); setSvcRef(''); setSvcNote(''); setToast(''); }}>{tr("Request Cheyya")}</button>
                     </div>)}
                 </div>
-                <p className="poura-note">Attingal il ulla local service providers. Contact details demo data aanu.</p>
+                <p className="poura-note">{tr("Attingal il ulla local service providers. Contact details demo data aanu.")}</p>
 
                 {svcProvider && <section className="poura-panel" style={{ marginTop: 14 }}>
-                    <h2 className="poura-h">Service Request</h2>
+                    <h2 className="poura-h">{tr("Service Request")}</h2>
                     <p className="poura-sub">{svcProvider.name} - {svcProvider.trade} ({svcProvider.phone})</p>
-                    <label className="poura-label" htmlFor="svc-note"><span>1</span>Entha problem?</label>
-                    <textarea id="svc-note" className="poura-field" rows={3} value={svcNote} onChange={(e) => setSvcNote(e.target.value)} placeholder="Eg: Kitchen il pipe leak, ippo vellam ozhukunnu" />
-                    <label className="poura-label" htmlFor="svc-loc"><span>2</span>Location</label>
+                    <label className="poura-label" htmlFor="svc-note"><span>1</span>{tr("Entha problem?")}</label>
+                    <textarea id="svc-note" className="poura-field" rows={3} value={svcNote} onChange={(e) => setSvcNote(e.target.value)} placeholder={tr("Eg: Kitchen il pipe leak, ippo vellam ozhukunnu")} />
+                    <label className="poura-label" htmlFor="svc-loc"><span>2</span>{tr("Location")}</label>
                     <select id="svc-loc" className="poura-field" value={svcLoc} onChange={(e) => setSvcLoc(e.target.value)}>
                         {LOCS.map((l) => <option key={l}>{l}</option>)}
                     </select>
-                    <label className="poura-label" htmlFor="svc-when"><span>3</span>Eppo venam?</label>
+                    <label className="poura-label" htmlFor="svc-when"><span>3</span>{tr("Eppo venam?")}</label>
                     <select id="svc-when" className="poura-field" value={svcWhen} onChange={(e) => setSvcWhen(e.target.value)}>
-                        {WHEN_OPTS.map((w) => <option key={w}>{w}</option>)}
+                        {WHEN_OPTS.map((w) => <option key={w}>{tr(w)}</option>)}
                     </select>
                     <button type="button" className="poura-btn primary wide" onClick={sendService} disabled={svcBusy}>{svcBusy ? 'Pokunnu...' : 'Request Submit Cheyya'}</button>
-                    <button type="button" onClick={() => { setSvcProvider(null); setSvcRef(''); }} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Cancel</button>
+                    <button type="button" onClick={() => { setSvcProvider(null); setSvcRef(''); }} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>{tr("Cancel")}</button>
                     {svcRef && <div role="status" style={{ marginTop: 12, background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: 12, padding: '12px' }}>
                         <b style={{ display: 'block', color: '#065f46', fontSize: 14.5 }}>Request poyi! Reference {svcRef}</b>
-                        <p style={{ fontSize: 13, color: '#065f46', margin: '5px 0 10px' }}>Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.</p>
+                        <p style={{ fontSize: 13, color: '#065f46', margin: '5px 0 10px' }}>{tr("Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.")}</p>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                             <span style={{ flex: 1, minWidth: 130, fontSize: 13, fontWeight: 700, color: '#0b1220' }}>{svcProvider.name} - {svcProvider.trade}<br /><span style={{ fontSize: 12.5, color: '#b45309' }}>{svcProvider.phone} <span style={{ fontSize: 10, fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 999, padding: '1px 6px' }}>demo</span></span></span>
-                            <a href={`tel:${svcProvider.phone.replace(/\s/g, '')}`} style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '8px 16px', borderRadius: 12, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 13.5, textDecoration: 'none' }}><Icon name="phone" size={16} />Call Cheyya</a>
+                            <a href={`tel:${svcProvider.phone.replace(/\s/g, '')}`} style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '8px 16px', borderRadius: 12, background: 'linear-gradient(96deg,#0f766e,#0ea5e9)', color: '#fff', fontWeight: 700, fontSize: 13.5, textDecoration: 'none' }}><Icon name="phone" size={16} />{tr("Call Cheyya")}</a>
                         </div>
-                        <small style={{ display: 'block', marginTop: 9, fontSize: 11.5, color: '#047857' }}>Demo number aanu - stage il real aarum vilikkilla.</small>
+                        <small style={{ display: 'block', marginTop: 9, fontSize: 11.5, color: '#047857' }}>{tr("Demo number aanu - stage il real aarum vilikkilla.")}</small>
                     </div>}
-                    {!svcRef && <p className="poura-note">Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.</p>}
+                    {!svcRef && <p className="poura-note">{tr("Request Service Dashboard il varum. Provider inte number ivide thanne und - vilkkaam.")}</p>}
                 </section>}
             </>}
 
             {tab === 'svcdash' && !svcAdmin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
-                <span className="poura-badge dark" style={{ display: 'inline-flex' }}><Icon name="services" size={14} />Services Owner Login</span>
-                <h2 className="poura-h" style={{ marginTop: 10 }}>Service Dashboard</h2>
-                <p className="poura-sub">Provider jobs only. This is not the municipality login - complaints are in the Municipality Dashboard.</p>
-                <input className="poura-field" type="email" value={svcEmail} onChange={(e) => setSvcEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') svcLogin(); }} placeholder="Services owner email" autoComplete="off" />
+                <span className="poura-badge dark" style={{ display: 'inline-flex' }}><Icon name="services" size={14} />{tr("Services Owner Login")}</span>
+                <h2 className="poura-h" style={{ marginTop: 10 }}>{tr("Service Dashboard")}</h2>
+                <p className="poura-sub">{tr("Provider jobs only. This is not the municipality login - complaints are in the Municipality Dashboard.")}</p>
+                <input className="poura-field" type="email" value={svcEmail} onChange={(e) => setSvcEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') svcLogin(); }} placeholder={tr("Services owner email")} autoComplete="off" />
                 {svcErr && <p role="alert" style={{ color: '#b91c1c', marginTop: 8 }}>{svcErr}</p>}
-                <button type="button" className="poura-btn primary wide" onClick={svcLogin}><Icon name="services" size={18} />Services Owner Sign in</button>
-                <button type="button" onClick={() => go('services')} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Back to Services</button>
+                <button type="button" className="poura-btn primary wide" onClick={svcLogin}><Icon name="services" size={18} />{tr("Services Owner Sign in")}</button>
+                <button type="button" onClick={() => go('services')} style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 14, border: '1.5px solid #d7e3ee', background: '#fff', color: '#0f766e', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>{tr("Back to Services")}</button>
             </section>}
 
             {tab === 'svcdash' && svcAdmin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
-                        <span className="poura-badge dark"><Icon name="services" size={14} />Service Dashboard - Demo</span>
-                        <button type="button" className="poura-signout" onClick={svcLogout}>Sign out of services</button>
+                        <span className="poura-badge dark"><Icon name="services" size={14} />{tr("Service Dashboard - Demo")}</span>
+                        <button type="button" className="poura-signout" onClick={svcLogout}>{tr("Sign out of services")}</button>
                     </div>
-                    <h2>Service Dashboard</h2>
-                    <p className="poura-dash-sub">Local provider jobs (plumber, electrician, carpenter). Civic complaints are in the Municipality Dashboard.</p>
+                    <h2>{tr("Service Dashboard")}</h2>
+                    <p className="poura-dash-sub">{tr("Local provider jobs (plumber, electrician, carpenter). Civic complaints are in the Municipality Dashboard.")}</p>
                     <p className="poura-sync" role="status">
-                        {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
-                        {sync === 'loading' && 'Server ninnu jobs load aakunnu...'}
-                        {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
-                        <button type="button" className="poura-sync-btn" onClick={() => { pull('svc', svcSess); }}>Refresh</button>
+                        {sync === 'live' && tr3(`Live - server ninnu ${syncedAt} update aayi.`, `Live - updated from the server at ${syncedAt}.`, `ലൈവ് - ${syncedAt}-ന് സെർവറിൽ നിന്ന് പുതുക്കി.`)}
+                        {sync === 'loading' && tr('Server ninnu jobs load aakunnu...')}
+                        {sync === 'cached' && tr3(`Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`, `Cannot reach the server. This is the copy saved ${syncedAt ? `at ${syncedAt}` : 'on this phone'}.`, `സെർവറിൽ എത്താൻ പറ്റുന്നില്ല. ഇത് ${syncedAt ? `${syncedAt}-ലെ ` : ''}സേവ് ചെയ്ത പകർപ്പാണ്.`)}
+                        <button type="button" className="poura-sync-btn" onClick={() => { pull('svc', svcSess); }}>{tr("Refresh")}</button>
                     </p>
                     <div className="poura-kpis six">
-                        <div><span>Requests</span><b>{requests.length}</b></div>
-                        <div className="warn"><span>Open</span><b>{svcOpen}</b></div>
-                        <div className="ok"><span>Completed</span><b>{svcDone.length}</b></div>
-                        <div><span>On trial</span><b>{trialCount}</b></div>
-                        <div className="ok"><span>Active subs</span><b>{activeCount}</b></div>
-                        <div><span>Monthly (demo)</span><b>Rs {mrr}</b></div>
+                        <div><span>{tr("Requests")}</span><b>{requests.length}</b></div>
+                        <div className="warn"><span>{tr("Open")}</span><b>{svcOpen}</b></div>
+                        <div className="ok"><span>{tr("Completed")}</span><b>{svcDone.length}</b></div>
+                        <div><span>{tr("On trial")}</span><b>{trialCount}</b></div>
+                        <div className="ok"><span>{tr("Active subs")}</span><b>{activeCount}</b></div>
+                        <div><span>{tr("Monthly (demo)")}</span><b>Rs {mrr}</b></div>
                     </div>
                     <div className="poura-bar big"><i style={{ width: `${requests.length ? Math.round((svcDone.length / requests.length) * 100) : 0}%` }} /></div>
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
-                        <h2 className="poura-h">Job Requests</h2>
+                        <h2 className="poura-h">{tr("Job Requests")}</h2>
                         <div className="poura-chips" role="tablist" aria-label="Filter jobs">
                             {([['all', 'Total'], ['open', 'Open'], ['done', 'Completed']] as [string, string][]).map(([k, l]) =>
                                 <button key={k} type="button" role="tab" aria-selected={svcFilter === k} className={svcFilter === k ? 'on' : ''} onClick={() => setSvcFilter(k as 'all' | 'open' | 'done')}>{l} {k === 'all' ? requests.length : k === 'open' ? svcOpen : svcDone.length}</button>)}
                         </div>
-                        {shownJobs.length ? shownJobs : <p className="poura-sub">Ee filter il job illa.</p>}
+                        {shownJobs.length ? shownJobs : <p className="poura-sub">{tr("Ee filter il job illa.")}</p>}
                         {toast && <div className="poura-toast" role="status">{toast}</div>}
                     </section>
                     <section className="poura-panel">
-                        <h2 className="poura-h">Providers</h2>
+                        <h2 className="poura-h">{tr("Providers")}</h2>
                         <p className="poura-sub">Demo subscription: {SUB_TRIAL_DAYS} days free, then Rs {SUB_PRICE} a month for unlimited jobs. Job counts are real; the money figures and the UPI id are demo.</p>
                         {providerStats.length ? providerStats.map((p) => <div className="poura-leader" key={p.key} style={{ alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 4 }}>
                             <div style={{ flex: '1 1 100%' }}>
@@ -1190,48 +1201,46 @@ export function App() {
                                 </div>}
                             </div>
                         </div>) : <p className="poura-sub">Ithu vare provider job illa.</p>}
-                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>Monthly (demo)</b></span><b>Rs {mrr}</b></div>
+                        <div className="poura-leader" style={{ borderTop: '2px solid #e2e8f0' }}><span><b>{tr("Monthly (demo)")}</b></span><b>Rs {mrr}</b></div>
                     </section>
                 </div>
             </>}
 
             {tab === 'dash' && !muniAdmin && <section className="poura-panel" style={{ maxWidth: 460, margin: '24px auto' }}>
-                <span className="poura-badge dark" style={{ display: 'inline-flex' }}><Icon name="dash" size={14} />Municipality Login</span>
-                <h2 className="poura-h" style={{ marginTop: 10 }}>Municipality Dashboard</h2>
-                <p className="poura-sub">Attingal Municipality staff login - civic complaints only. Provider jobs are in the Service Dashboard.</p>
-                <input className="poura-field" type="email" value={muniEmail} onChange={(e) => setMuniEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') muniLogin(); }} placeholder="Municipality email" autoComplete="off" />
+                <span className="poura-badge dark" style={{ display: 'inline-flex' }}><Icon name="dash" size={14} />{tr("Municipality Login")}</span>
+                <h2 className="poura-h" style={{ marginTop: 10 }}>{tr("Municipality Dashboard")}</h2>
+                <p className="poura-sub">{tr("Attingal Municipality staff login - civic complaints only. Provider jobs are in the Service Dashboard.")}</p>
+                <input className="poura-field" type="email" value={muniEmail} onChange={(e) => setMuniEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') muniLogin(); }} placeholder={tr("Municipality email")} autoComplete="off" />
                 {muniErr && <p role="alert" style={{ color: '#b91c1c', marginTop: 8 }}>{muniErr}</p>}
-                <button type="button" className="poura-btn primary wide" onClick={muniLogin}><Icon name="dash" size={18} />Municipality Sign in</button>
+                <button type="button" className="poura-btn primary wide" onClick={muniLogin}><Icon name="dash" size={18} />{tr("Municipality Sign in")}</button>
             </section>}
 
             {tab === 'dash' && muniAdmin && <>
                 <section className="poura-dash">
                     <div className="poura-dash-h">
-                        <span className="poura-badge dark"><Icon name="dash" size={14} />Civic Complaints - Demo</span>
-                        <button type="button" className="poura-signout" onClick={muniLogout}>Sign out of municipality</button>
+                        <span className="poura-badge dark"><Icon name="dash" size={14} />{tr("Civic Complaints - Demo")}</span>
+                        <button type="button" className="poura-signout" onClick={muniLogout}>{tr("Sign out of municipality")}</button>
                     </div>
-                    <h2>Municipality Dashboard</h2>
-                    <p className="poura-dash-sub">Attingal Municipality - civic complaints (road, light, waste, water). Service jobs are in the Service Dashboard.</p>
+                    <h2>{tr("Municipality Dashboard")}</h2>
+                    <p className="poura-dash-sub">{tr("Attingal Municipality - civic complaints (road, light, waste, water). Service jobs are in the Service Dashboard.")}</p>
                     <p className="poura-sync" role="status">
-                        {sync === 'live' && `Live - server ninnu ${syncedAt} update aayi.`}
-                        {sync === 'loading' && 'Server ninnu reports load aakunnu...'}
-                        {sync === 'cached' && `Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`}
-                        <button type="button" className="poura-sync-btn" onClick={() => { pull('muni', muniSess); }}>Refresh</button>
+                        {sync === 'live' && tr3(`Live - server ninnu ${syncedAt} update aayi.`, `Live - updated from the server at ${syncedAt}.`, `ലൈവ് - ${syncedAt}-ന് സെർവറിൽ നിന്ന് പുതുക്കി.`)}
+                        {sync === 'loading' && tr('Server ninnu reports load aakunnu...')}
+                        {sync === 'cached' && tr3(`Server connect cheyyan pattunnilla. Ithu ${syncedAt ? `${syncedAt} ile ` : ''}saved copy aanu.`, `Cannot reach the server. This is the copy saved ${syncedAt ? `at ${syncedAt}` : 'on this phone'}.`, `സെർവറിൽ എത്താൻ പറ്റുന്നില്ല. ഇത് ${syncedAt ? `${syncedAt}-ലെ ` : ''}സേവ് ചെയ്ത പകർപ്പാണ്.`)}
+                        <button type="button" className="poura-sync-btn" onClick={() => { pull('muni', muniSess); }}>{tr("Refresh")}</button>
                     </p>
                     <div className="poura-kpis">
-                        <div><span>Total</span><b>{total}</b></div>
-                        <div className="warn"><span>Pending</span><b>{pending}</b></div>
-                        <div className="ok"><span>Fixed</span><b>{fixed}</b></div>
-                        <div><span>Fix Rate</span><b>{rate}%</b></div>
+                        <div><span>{tr("Total")}</span><b>{total}</b></div>
+                        <div className="warn"><span>{tr("Pending")}</span><b>{pending}</b></div>
+                        <div className="ok"><span>{tr("Fixed")}</span><b>{fixed}</b></div>
+                        <div><span>{tr("Fix Rate")}</span><b>{rate}%</b></div>
                     </div>
                 </section>
                 <div className="poura-cols">
                     <section className="poura-panel">
-                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            Complaint Map - Attingal
-                            <span className="poura-tag wait" style={{ marginTop: 0 }}>DEMO MAP</span>
+                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{tr("Complaint Map - Attingal")}<span className="poura-tag wait" style={{ marginTop: 0 }}>{tr("DEMO MAP")}</span>
                         </h2>
-                        <p className="poura-sub" style={{ marginTop: -4 }}>Every complaint on this dashboard, placed at its location. Positions are approximate, for the stage demo.</p>
+                        <p className="poura-sub" style={{ marginTop: -4 }}>{tr("Every complaint on this dashboard, placed at its location. Positions are approximate, for the stage demo.")}</p>
                         <MuniMap reports={reports} />
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
                             {TYPES.map((t) => <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700, color: '#475569' }}>
@@ -1240,25 +1249,23 @@ export function App() {
                         </div>
                     </section>
                     <section className="poura-panel">
-                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            POURA Impact
-                            <span className="poura-tag wait" style={{ marginTop: 0 }}>DEMO</span>
+                        <h2 className="poura-h" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{tr("POURA Impact")}<span className="poura-tag wait" style={{ marginTop: 0 }}>{tr("DEMO")}</span>
                         </h2>
                         <MuniImpact reports={reports} />
                     </section>
                 </div>
                 <div className="poura-cols">
                     <section className="poura-panel">
-                        <h2 className="poura-h">Complaints</h2>
+                        <h2 className="poura-h">{tr("Complaints")}</h2>
                         <div className="poura-chips" role="tablist" aria-label="Filter complaints">
                             {([['all', 'Total'], ['pending', 'Pending'], ['fixed', 'Fixed']] as [string, string][]).map(([k, l]) =>
                                 <button key={k} type="button" role="tab" aria-selected={filter === k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k as 'all' | 'pending' | 'fixed')}>{l}</button>)}
                         </div>
-                        {dashList.length ? dashList : <p className="poura-sub">Ee filter il complaint illa.</p>}
+                        {dashList.length ? dashList : <p className="poura-sub">{tr("Ee filter il complaint illa.")}</p>}
                         {toast && <div className="poura-toast" role="status">{toast}</div>}
                     </section>
                     <section className="poura-panel">
-                        <h2 className="poura-h">Top Citizens - POURA Heroes</h2>
+                        <h2 className="poura-h">{tr("Top Citizens - POURA Heroes")}</h2>
                         {[['1', 'Anu - GPTC Attingal', '340'], ['2', 'Adithyan - Kacheri Jn', '280'], ['3', 'Meera - Moonnumukku', '210']].map(([n, name, p]) =>
                             <div className="poura-leader" key={n}><span className={`poura-rank r${n}`}>{n}</span><span>{name}</span><b>{p} coins</b></div>)}
                     </section>
@@ -1268,7 +1275,7 @@ export function App() {
 
         <footer className="poura-foot">
             <Brand />
-            <p className="poura-foot-note">Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026</p>
+            <p className="poura-foot-note">{tr("Made for Attingal • Govt Polytechnic College Attingal • Startup Competition 2026")}</p>
             <span className="poura-build">Build {__BUILD__} IST</span>
         </footer>
     </div>;

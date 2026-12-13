@@ -13,7 +13,7 @@ type Reward = { cost: number; title: string; where: string; icon: string };
 type SvcStatus = 'new' | 'assigned' | 'completed';
 type SvcReq = { token: string; provider: string; trade: string; note: string; loc: string; when: string; status: SvcStatus; time: string; at?: string };
 const REWARDS: Reward[] = [
-    { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile local chaya kada', icon: 'cup' },
+    { cost: 50, title: 'Oru Chaya FREE', where: 'Attingal ile chaya kada', icon: 'cup' },
     { cost: 100, title: 'Oru Porotta + Beef FREE', where: 'Partner hotel, Attingal', icon: 'food' },
     { cost: 200, title: 'Movie Ticket Discount', where: 'Partner theatre', icon: 'ticket' },
 ];

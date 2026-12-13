@@ -251,3 +251,11 @@ body { background: var(--bg); }
 .poura-h, .poura-sub, .poura-lead, .poura-item-desc, .poura-note, .poura-item-meta, .poura-type-c b, .poura-how-c p, .poura-how-c b { overflow-wrap: anywhere; word-break: break-word; }
 .poura-panel, .poura-cols, .poura-main, .poura-sec, .poura-dash, .poura-cols-r { min-width: 0; max-width: 100%; }
 .poura-hstats > div, .poura-kpis > div { min-width: 0; }
+
+/* Emergency cards: stack the number under the name on narrow screens so the
+   number can never be clipped (inline flex styles, so these need !important). */
+@media (max-width: 520px) {
+    [aria-label="Emergency services"] a { flex-direction: column !important; align-items: flex-start !important; gap: 2px !important; }
+    [aria-label="Emergency services"] a > b { font-size: 19px !important; }
+    [aria-label="Emergency services"] a span { min-width: 0; }
+}
